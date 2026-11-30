@@ -1,6 +1,8 @@
 package com.load.dailyledger.controller;
 
 
+import com.load.dailyledger.auth.CurrentUser;
+import com.load.dailyledger.auth.LoginUser;
 import com.load.dailyledger.dto.LoginForm;
 import com.load.dailyledger.dto.RegisterForm;
 import com.load.dailyledger.dto.UserView;
@@ -69,7 +71,8 @@ public class AuthController {
 
     @GetMapping("/me")
     public UserView me(Authentication authentication) {
-        return authService.findByEmail(authentication.getName());
+        LoginUser user = CurrentUser.require(authentication);
+        return new UserView(user.id(), user.email(), user.displayName());
     }
 
 

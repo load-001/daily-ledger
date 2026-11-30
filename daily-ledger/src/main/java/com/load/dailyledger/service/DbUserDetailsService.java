@@ -1,9 +1,9 @@
 package com.load.dailyledger.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.load.dailyledger.auth.LoginUser;
 import com.load.dailyledger.domain.Users;
 import com.load.dailyledger.mapper.UserMapper;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -30,9 +30,6 @@ public class DbUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("用户不存在: " + email);
         }
 
-        return User.withUsername(user.getEmail())
-            .password(user.getPasswordHash())
-            .roles("USER")
-            .build();
+        return new LoginUser(user.getId(), user.getEmail(), user.getDisplayName(), user.getPasswordHash());
     }
 }
