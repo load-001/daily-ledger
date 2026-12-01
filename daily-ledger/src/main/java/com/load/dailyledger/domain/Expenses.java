@@ -1,11 +1,11 @@
 package com.load.dailyledger.domain;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.math.BigDecimal;
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.Data;
 
 /**
@@ -39,7 +39,7 @@ public class Expenses {
     /**
      * 消费日期
      */
-    private Date expenseDate;
+    private LocalDate expenseDate;
 
     /**
      *
@@ -49,15 +49,15 @@ public class Expenses {
     /**
      *
      */
-    private Date createdAt;
+    private LocalDateTime createdAt;
 
     /**
      *
      */
-    private Date updatedAt;
+    private LocalDateTime updatedAt;
 
     /**
      * 软删除时间
      */
-    private Date deletedAt;
+    private LocalDateTime deletedAt;
 }
