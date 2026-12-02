@@ -14,6 +14,8 @@ import org.apache.ibatis.annotations.Select;
 */
 @Mapper
 public interface CategoriesMapper extends BaseMapper<Categories> {
+
+    // 按 id 查分类，只允许系统公共分类(user_id=0)和当前用户自己的分类
     @Select("""
             SELECT id, name, icon
             FROM categories
@@ -22,7 +24,3 @@ public interface CategoriesMapper extends BaseMapper<Categories> {
             """)
     Categories findOwned(@Param("categoryId") Long categoryId, @Param("userId") Long userId);
 }
-
-
-
-

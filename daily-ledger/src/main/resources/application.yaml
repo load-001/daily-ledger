@@ -66,3 +66,6 @@ logging:
   level:
     root: info
     com.load.dailyledger: debug
+
+app:
+  zone: Asia/Shanghai

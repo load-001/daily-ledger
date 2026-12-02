@@ -2,6 +2,13 @@ package com.load.dailyledger.mapper;
 
 import com.load.dailyledger.domain.Expenses;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.load.dailyledger.vo.CategoryTotal;
+import com.load.dailyledger.vo.ExpenseView;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
 * @author cx332
@@ -11,8 +18,58 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 */
 public interface ExpensesMapper extends BaseMapper<Expenses> {
 
+    // 今日开销：按分类汇总今天的金额和笔数，金额降序
+    @Select("""
+            SELECT e.category_id  AS categoryId,
+                   c.name         AS name,
+                   c.icon         AS icon,
+                   SUM(e.amount)  AS totalAmount,
+                   COUNT(*)       AS expenseCount
+            FROM expenses e
+            JOIN categories c ON c.id = e.category_id
+            WHERE e.user_id = #{userId}
+              AND e.expense_date = #{date}
+              AND e.deleted_at IS NULL
+            GROUP BY e.category_id, c.name, c.icon
+            ORDER BY totalAmount DESC
+            """)
+    List<CategoryTotal> sumByCategory(@Param("userId") Long userId,
+                                      @Param("date") LocalDate date);
+
+    // 按月分页查某用户的流水，按日期倒序，带出分类名称和图标
+    @Select("""
+            SELECT e.id,
+                   e.amount,
+                   e.category_id  AS categoryId,
+                   c.name         AS categoryName,
+                   c.icon         AS icon,
+                   e.expense_date AS expenseDate,
+                   e.note
+            FROM expenses e
+            JOIN categories c ON c.id = e.category_id
+            WHERE e.user_id = #{userId}
+              AND e.expense_date >= #{start}
+              AND e.expense_date <  #{endExclusive}
+              AND e.deleted_at IS NULL
+            ORDER BY e.expense_date DESC, e.id DESC
+            LIMIT #{size} OFFSET #{offset}
+            """)
+    List<ExpenseView> pageOfMonth(@Param("userId") Long userId,
+                                  @Param("start") LocalDate start,
+                                  @Param("endExclusive") LocalDate endExclusive,
+                                  @Param("size") int size,
+                                  @Param("offset") long offset);
+
+    // 统计同一区间内的流水总条数，给分页算总页数用（不 JOIN，外键保证条数一致）
+    @Select("""
+            SELECT COUNT(*)
+            FROM expenses
+            WHERE user_id = #{userId}
+              AND expense_date >= #{start}
+              AND expense_date <  #{endExclusive}
+              AND deleted_at IS NULL
+            """)
+    long countOfMonth(@Param("userId") Long userId,
+                      @Param("start") LocalDate start,
+                      @Param("endExclusive") LocalDate endExclusive);
 }
-
-
-
-

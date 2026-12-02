@@ -5,22 +5,39 @@ import com.load.dailyledger.domain.Expenses;
 import com.load.dailyledger.dto.ExpenseCreateRequest;
 import com.load.dailyledger.mapper.CategoriesMapper;
 import com.load.dailyledger.mapper.ExpensesMapper;
+import com.load.dailyledger.vo.CategoryTotal;
 import com.load.dailyledger.vo.ExpenseView;
+import com.load.dailyledger.vo.PageResult;
+import com.load.dailyledger.vo.TodaySummary;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+
+// 支出业务：记账、今日汇总、按月分页查询
 @Service
 public class ExpenseService {
 
     private final ExpensesMapper expensesMapper;
     private final CategoriesMapper categoriesMapper;
+    private final ZoneId zone;
 
-    public ExpenseService(ExpensesMapper expensesMapper, CategoriesMapper categoriesMapper) {
+    public ExpenseService(ExpensesMapper expensesMapper,
+                          CategoriesMapper categoriesMapper,
+                          @Value("${app.zone:Asia/Shanghai}") String zone) {
         this.expensesMapper = expensesMapper;
         this.categoriesMapper = categoriesMapper;
+        this.zone = ZoneId.of(zone);
     }
 
+    // 记一笔：校验分类是系统公共分类或当前用户自己的，再落库并返回视图
     public ExpenseView create(Long userId, ExpenseCreateRequest req) {
         Categories category = categoriesMapper.findOwned(req.categoryId(), userId);
         if (category == null) {
@@ -42,5 +59,52 @@ public class ExpenseService {
                 category.getIcon(),
                 expense.getExpenseDate(),
                 expense.getNote());
+    }
+
+    // 今日汇总：按配置时区取“今天”，按分类聚合金额和笔数
+    public TodaySummary today(Long userId) {
+        LocalDate today = LocalDate.now(zone);
+        List<CategoryTotal> rows = expensesMapper.sumByCategory(userId, today);
+
+        BigDecimal total = rows.stream()
+            .map(CategoryTotal::totalAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        int count = rows.stream()
+            .mapToInt(CategoryTotal::expenseCount)
+            .sum();
+
+        return new TodaySummary(today, total, count, rows);
+    }
+
+    /*
+     * 按月分页查流水。
+     * month 形如 2026-10，page 从 1 开始，size 取 1~100。
+     * 日期区间用左闭右开，保证 expense_date 上的索引能生效。
+     */
+    public PageResult<ExpenseView> listOfMonth(Long userId, String month, int page, int size) {
+
+        // 不传 month 就查当前月，时区和 today() 保持一致
+        String m = (month == null || month.isBlank()) ? YearMonth.now(zone).toString() : month;
+
+        YearMonth ym;
+        try {
+            ym = YearMonth.parse(m);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "month 格式应为 yyyy-MM(月份：1-12)");
+        }
+
+        if (page < 1 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分页参数不合法");
+        }
+
+        LocalDate start = ym.atDay(1);
+        LocalDate endExclusive = start.plusMonths(1);
+
+        long total = expensesMapper.countOfMonth(userId, start, endExclusive);
+        List<ExpenseView> records = total == 0
+            ? List.of()
+            : expensesMapper.pageOfMonth(userId, start, endExclusive, size, (long) (page - 1) * size);
+
+        return PageResult.of(records, total, page, size);
     }
 }

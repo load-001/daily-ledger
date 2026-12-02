@@ -10,7 +10,6 @@ import lombok.Data;
 
 /**
  * 支出流水
- * @TableName expenses
  */
 @TableName(value ="expenses")
 @Data
