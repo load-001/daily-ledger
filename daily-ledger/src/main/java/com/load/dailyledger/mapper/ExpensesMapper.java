@@ -6,7 +6,9 @@ import com.load.dailyledger.vo.CategoryTotal;
 import com.load.dailyledger.vo.ExpenseView;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -72,4 +74,52 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
     long countOfMonth(@Param("userId") Long userId,
                       @Param("start") LocalDate start,
                       @Param("endExclusive") LocalDate endExclusive);
+
+    // 改一笔：只允许改自己的、没删的；0 行表示不存在/不属于我/已删除
+    // 前提：JDBC 默认 useAffectedRows=false，返回的是匹配行数，同值更新也算 1 行
+    @Update("""
+            UPDATE expenses
+            SET amount       = #{amount},
+                category_id  = #{categoryId},
+                expense_date = #{expenseDate},
+                note         = #{note},
+                updated_at   = NOW()
+            WHERE id = #{id}
+              AND user_id = #{userId}
+              AND deleted_at IS NULL
+            """)
+    int updateOwned(@Param("id") Long id,
+                    @Param("userId") Long userId,
+                    @Param("amount") BigDecimal amount,
+                    @Param("categoryId") Long categoryId,
+                    @Param("expenseDate") LocalDate expenseDate,
+                    @Param("note") String note);
+
+    // 删一笔：软删除，只写 deleted_at，0 行表示不存在/不属于我/已经删过
+    @Update("""
+            UPDATE expenses
+            SET deleted_at = NOW(),
+                updated_at = NOW()
+            WHERE id = #{id}
+              AND user_id = #{userId}
+              AND deleted_at IS NULL
+            """)
+    int softDelete(@Param("id") Long id, @Param("userId") Long userId);
+
+    // 查一条自己的、没删的流水（改完要把最新值返回给前端）
+    @Select("""
+            SELECT e.id,
+                   e.amount,
+                   e.category_id  AS categoryId,
+                   c.name         AS categoryName,
+                   c.icon         AS icon,
+                   e.expense_date AS expenseDate,
+                   e.note
+            FROM expenses e
+            JOIN categories c ON c.id = e.category_id
+            WHERE e.id = #{id}
+              AND e.user_id = #{userId}
+              AND e.deleted_at IS NULL
+            """)
+    ExpenseView findView(@Param("id") Long id, @Param("userId") Long userId);
 }

@@ -49,4 +49,21 @@ public class ExpenseController {
         LoginUser me = CurrentUser.require(authentication);
         return expenseService.listOfMonth(me.id(), month, page, size);
     }
+
+    // 改一笔
+    @PutMapping("/{id}")
+    public ExpenseView update(@PathVariable Long id,
+                              @Valid @RequestBody ExpenseCreateRequest req,
+                              Authentication authentication) {
+        LoginUser me = CurrentUser.require(authentication);
+        return expenseService.update(me.id(), id, req);
+    }
+
+    // 删一笔（软删除），成功返回 204
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable Long id, Authentication authentication) {
+        LoginUser me = CurrentUser.require(authentication);
+        expenseService.remove(me.id(), id);
+    }
 }

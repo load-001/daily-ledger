@@ -107,4 +107,26 @@ public class ExpenseService {
 
         return PageResult.of(records, total, page, size);
     }
+
+    // 改一笔：先确认分类可用，再靠 UPDATE 的 WHERE 完成归属校验
+    public ExpenseView update(Long userId, Long id, ExpenseCreateRequest req) {
+        Categories category = categoriesMapper.findOwned(req.categoryId(), userId);
+        if (category == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类不存在");
+        }
+
+        int rows = expensesMapper.updateOwned(id, userId, req.amount(), category.getId(),
+            req.expenseDate(), req.note() == null ? "" : req.note());
+        if (rows == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
+        }
+        return expensesMapper.findView(id, userId);
+    }
+
+    // 删一笔：软删除，重复删也返回 404
+    public void remove(Long userId, Long id) {
+        if (expensesMapper.softDelete(id, userId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
+        }
+    }
 }
