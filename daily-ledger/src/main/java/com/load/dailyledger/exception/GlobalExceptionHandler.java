@@ -5,10 +5,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
 
@@ -38,6 +40,20 @@ public class GlobalExceptionHandler {
         int code = e.getStatusCode().value();
         String message = e.getReason() == null ? e.getStatusCode().toString() : e.getReason();
         return ResponseEntity.status(code).body(new ErrorResponse(code, message, null));
+    }
+
+    // HTTP 方法不支持（把 GET 写成 POST 之类）：必须回 405，不能落到兜底 500
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethod(HttpRequestMethodNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .body(new ErrorResponse(405, "请求方法不支持: " + e.getMethod(), null));
+    }
+
+    // 路径不存在：Spring 6.1 起抛 NoResourceFoundException
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NoResourceFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+            .body(new ErrorResponse(404, "接口不存在", null));
     }
 
     // 兜底：日志留完整堆栈，响应只给一句通用文案

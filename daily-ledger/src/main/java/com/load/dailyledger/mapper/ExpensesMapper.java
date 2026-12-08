@@ -122,4 +122,37 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
               AND e.deleted_at IS NULL
             """)
     ExpenseView findView(@Param("id") Long id, @Param("userId") Long userId);
+
+    // 某个区间内的总金额；没有数据时返回 0 而不是 NULL
+    @Select("""
+            SELECT COALESCE(SUM(amount), 0)
+            FROM expenses
+            WHERE user_id = #{userId}
+              AND expense_date >= #{start}
+              AND expense_date <  #{endExclusive}
+              AND deleted_at IS NULL
+            """)
+    BigDecimal sumInRange(@Param("userId") Long userId,
+                          @Param("start") LocalDate start,
+                          @Param("endExclusive") LocalDate endExclusive);
+
+    // 某个区间内按分类汇总，金额降序；复用 CategoryTotal（分类名、图标、金额、笔数）
+    @Select("""
+            SELECT e.category_id  AS categoryId,
+                   c.name         AS name,
+                   c.icon         AS icon,
+                   SUM(e.amount)  AS totalAmount,
+                   COUNT(*)       AS expenseCount
+            FROM expenses e
+            JOIN categories c ON c.id = e.category_id
+            WHERE e.user_id = #{userId}
+              AND e.expense_date >= #{start}
+              AND e.expense_date <  #{endExclusive}
+              AND e.deleted_at IS NULL
+            GROUP BY e.category_id, c.name, c.icon
+            ORDER BY totalAmount DESC
+            """)
+    List<CategoryTotal> sumByCategoryInRange(@Param("userId") Long userId,
+                                             @Param("start") LocalDate start,
+                                             @Param("endExclusive") LocalDate endExclusive);
 }
