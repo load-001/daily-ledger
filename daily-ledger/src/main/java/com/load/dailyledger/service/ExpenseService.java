@@ -20,6 +20,7 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Optional;
 
 // 支出业务：记账、今日汇总、按月分页查询
 @Service
@@ -28,13 +29,16 @@ public class ExpenseService {
     private final ExpensesMapper expensesMapper;
     private final CategoriesMapper categoriesMapper;
     private final ZoneId zone;
+    private final SummaryCache cache;
 
     public ExpenseService(ExpensesMapper expensesMapper,
                           CategoriesMapper categoriesMapper,
+                          SummaryCache cache,
                           @Value("${app.zone:Asia/Shanghai}") String zone) {
         this.expensesMapper = expensesMapper;
         this.categoriesMapper = categoriesMapper;
         this.zone = ZoneId.of(zone);
+        this.cache = cache;
     }
 
     // 记一笔：校验分类是系统公共分类或当前用户自己的，再落库并返回视图
@@ -51,6 +55,7 @@ public class ExpenseService {
         expense.setExpenseDate(req.expenseDate());
         expense.setNote(req.note() == null ? "" : req.note());
         expensesMapper.insert(expense);
+        cache.evict(userId, expense.getExpenseDate());
 
         return new ExpenseView(expense.getId(),
                 expense.getAmount(),
@@ -61,19 +66,23 @@ public class ExpenseService {
                 expense.getNote());
     }
 
-    // 今日汇总：按配置时区取“今天”，按分类聚合金额和笔数
+    // 今日汇总：先看缓存，未命中再查库并写回
     public TodaySummary today(Long userId) {
         LocalDate today = LocalDate.now(zone);
+
+        Optional<TodaySummary> cached = cache.get(userId, today);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+
         List<CategoryTotal> rows = expensesMapper.sumByCategory(userId, today);
-
-        BigDecimal total = rows.stream()
-            .map(CategoryTotal::totalAmount)
+        BigDecimal total = rows.stream().map(CategoryTotal::totalAmount)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
-        int count = rows.stream()
-            .mapToInt(CategoryTotal::expenseCount)
-            .sum();
+        int count = rows.stream().mapToInt(CategoryTotal::expenseCount).sum();
+        TodaySummary summary = new TodaySummary(today, total, count, rows);
 
-        return new TodaySummary(today, total, count, rows);
+        cache.put(userId, today, summary);
+        return summary;
     }
 
     /*
@@ -110,6 +119,11 @@ public class ExpenseService {
 
     // 改一笔：先确认分类可用，再靠 UPDATE 的 WHERE 完成归属校验
     public ExpenseView update(Long userId, Long id, ExpenseCreateRequest req) {
+        ExpenseView old = expensesMapper.findView(id, userId);
+        if (old == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
+        }
+
         Categories category = categoriesMapper.findOwned(req.categoryId(), userId);
         if (category == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分类不存在");
@@ -120,13 +134,21 @@ public class ExpenseService {
         if (rows == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
         }
+
+        // 日期可能变了，旧日期和新日期都要失效
+        cache.evict(userId, old.expenseDate());
+        cache.evict(userId, req.expenseDate());
+
         return expensesMapper.findView(id, userId);
     }
 
     // 删一笔：软删除，重复删也返回 404
     public void remove(Long userId, Long id) {
-        if (expensesMapper.softDelete(id, userId) == 0) {
+        ExpenseView old = expensesMapper.findView(id, userId);
+        if (old == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
         }
+        expensesMapper.softDelete(id, userId);
+        cache.evict(userId, old.expenseDate());
     }
 }
