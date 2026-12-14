@@ -16,9 +16,11 @@ import java.time.format.DateTimeParseException;
 public class BudgetService {
 
     private final BudgetsMapper budgetsMapper;
+    private final SummaryCache redisTemplate;
 
-    public BudgetService(BudgetsMapper budgetsMapper) {
+    public BudgetService(BudgetsMapper budgetsMapper, SummaryCache redisTemplate) {
         this.budgetsMapper = budgetsMapper;
+        this.redisTemplate = redisTemplate;
     }
 
     // 月份统一解析成当月 1 号，存进 DATE 列
@@ -32,8 +34,8 @@ public class BudgetService {
 
     public BudgetView save(Long userId, String month, BudgetSaveRequest req) {
         YearMonth ym = parse(month);
-        LocalDate first = ym.atDay(1);
-        budgetsMapper.upsert(userId, first, req.amount());
+        budgetsMapper.upsert(userId, ym.atDay(1), req.amount());
+        redisTemplate.evictMonthly(userId, ym);        // 预算变了，月报里的使用率也要重算
         return new BudgetView(ym.toString(), req.amount());
     }
 

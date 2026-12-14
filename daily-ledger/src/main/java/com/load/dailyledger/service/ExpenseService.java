@@ -55,6 +55,7 @@ public class ExpenseService {
         expense.setExpenseDate(req.expenseDate());
         expense.setNote(req.note() == null ? "" : req.note());
         expensesMapper.insert(expense);
+        cache.evictMonthly(userId, YearMonth.from(expense.getExpenseDate()));
         cache.evict(userId, expense.getExpenseDate());
 
         return new ExpenseView(expense.getId(),
@@ -102,6 +103,10 @@ public class ExpenseService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "month 格式应为 yyyy-MM(月份：1-12)");
         }
 
+        if (ym.isAfter(YearMonth.now(zone))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不能查询未来的月份");
+        }
+
         if (page < 1 || size < 1 || size > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "分页参数不合法");
         }
@@ -139,6 +144,9 @@ public class ExpenseService {
         cache.evict(userId, old.expenseDate());
         cache.evict(userId, req.expenseDate());
 
+        cache.evictMonthly(userId, YearMonth.from(old.expenseDate()));
+        cache.evictMonthly(userId, YearMonth.from(req.expenseDate()));
+
         return expensesMapper.findView(id, userId);
     }
 
@@ -149,6 +157,7 @@ public class ExpenseService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "流水不存在");
         }
         expensesMapper.softDelete(id, userId);
+        cache.evictMonthly(userId, YearMonth.from(old.expenseDate()));
         cache.evict(userId, old.expenseDate());
     }
 }

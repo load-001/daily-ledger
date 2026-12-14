@@ -60,19 +60,8 @@ public class AuthService {
         }
         return name.length() > 50 ? name.substring(0, 50) : name;}
 
-    //根据邮箱查询用户
-    public UserView findByEmail(String email) {
-        String emailNormalized = normalize(email);
-        Users user = userMapper.selectOne(
-            new LambdaQueryWrapper<Users>().eq(Users::getEmail, emailNormalized));
-        if (user == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "用户不存在");
-        }
-        return UserView.of(user);
-    }
-
     //邮箱规范化
-    public static String normalize(String email) {
+    public String normalize(String email) {
         return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
     }
 }

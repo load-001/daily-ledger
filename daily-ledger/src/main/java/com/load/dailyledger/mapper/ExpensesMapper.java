@@ -3,6 +3,7 @@ package com.load.dailyledger.mapper;
 import com.load.dailyledger.domain.Expenses;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.load.dailyledger.vo.CategoryTotal;
+import com.load.dailyledger.vo.DailyAmount;
 import com.load.dailyledger.vo.ExpenseView;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -155,4 +156,36 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
     List<CategoryTotal> sumByCategoryInRange(@Param("userId") Long userId,
                                              @Param("start") LocalDate start,
                                              @Param("endExclusive") LocalDate endExclusive);
+
+
+    // 按天汇总：只返回有消费的日期，补齐交给 Java
+    @Select("""
+    SELECT expense_date AS date, COALESCE(SUM(amount), 0) AS amount
+    FROM expenses
+    WHERE user_id = #{userId}
+      AND expense_date >= #{start}
+      AND expense_date < #{endExclusive}
+      AND deleted_at IS NULL
+    GROUP BY expense_date
+    ORDER BY expense_date
+    """)
+    List<DailyAmount> sumByDayInRange(@Param("userId") Long userId,
+                                      @Param("start") LocalDate start,
+                                      @Param("endExclusive") LocalDate endExclusive);
+
+    // 最大支出日：并列时取最早，交给 SQL 决定，不要在 Java 里 max()
+    @Select("""
+    SELECT expense_date AS date, SUM(amount) AS amount
+    FROM expenses
+    WHERE user_id = #{userId}
+      AND expense_date >= #{start}
+      AND expense_date < #{endExclusive}
+      AND deleted_at IS NULL
+    GROUP BY expense_date
+    ORDER BY amount DESC, expense_date ASC
+    LIMIT 1
+    """)
+    DailyAmount maxDayInRange(@Param("userId") Long userId,
+                              @Param("start") LocalDate start,
+                              @Param("endExclusive") LocalDate endExclusive);
 }

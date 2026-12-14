@@ -44,6 +44,13 @@ public class SecurityConfig {
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
 
+            //退出登录
+            .logout(logout -> logout
+                .logoutUrl("/api/auth/logout")
+                .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                .deleteCookies("SESSION")
+                .invalidateHttpSession(true))
+
             // 未登录时返回 401 JSON，而不是重定向到登录页
             .exceptionHandling(e -> e.authenticationEntryPoint(
                 (req, res, ex) -> {

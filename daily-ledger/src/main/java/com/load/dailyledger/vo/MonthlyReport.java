@@ -1,5 +1,7 @@
 package com.load.dailyledger.vo;
 
+import jakarta.validation.constraints.PastOrPresent;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -15,5 +17,8 @@ public record MonthlyReport(
         BigDecimal budgetUsedPercent,
         BigDecimal lastMonthTotal,
         BigDecimal momPercent,
-        BigDecimal dailyAverage) {
+        BigDecimal dailyAverage,
+        List<DailyAmount> dailyTrend,   // 整月每天，无消费为 0
+        DailyAmount maxDay              // 空月为 null
+         ) {
 }
