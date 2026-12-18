@@ -39,8 +39,9 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
     List<CategoryTotal> sumByCategory(@Param("userId") Long userId,
                                       @Param("date") LocalDate date);
 
-    // 按月分页查某用户的流水，按日期倒序，带出分类名称和图标
+    // 按月分页查某用户的流水，按日期倒序；传了 categoryId 就只看这个分类
     @Select("""
+            <script>
             SELECT e.id,
                    e.amount,
                    e.category_id  AS categoryId,
@@ -52,29 +53,40 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
             JOIN categories c ON c.id = e.category_id
             WHERE e.user_id = #{userId}
               AND e.expense_date >= #{start}
-              AND e.expense_date <  #{endExclusive}
+              AND e.expense_date &lt;  #{endExclusive}
               AND e.deleted_at IS NULL
+              <if test="categoryId != null">
+                AND e.category_id = #{categoryId}
+              </if>
             ORDER BY e.expense_date DESC, e.id DESC
             LIMIT #{size} OFFSET #{offset}
+            </script>
             """)
     List<ExpenseView> pageOfMonth(@Param("userId") Long userId,
                                   @Param("start") LocalDate start,
                                   @Param("endExclusive") LocalDate endExclusive,
+                                  @Param("categoryId") Long categoryId,
                                   @Param("size") int size,
                                   @Param("offset") long offset);
 
-    // 统计同一区间内的流水总条数，给分页算总页数用（不 JOIN，外键保证条数一致）
+    // 同一区间的总条数，给分页算总页数用；条件必须和上面的分页 SQL 保持一致
     @Select("""
+            <script>
             SELECT COUNT(*)
             FROM expenses
             WHERE user_id = #{userId}
               AND expense_date >= #{start}
-              AND expense_date <  #{endExclusive}
+              AND expense_date &lt;  #{endExclusive}
               AND deleted_at IS NULL
+              <if test="categoryId != null">
+                AND category_id = #{categoryId}
+              </if>
+            </script>
             """)
     long countOfMonth(@Param("userId") Long userId,
                       @Param("start") LocalDate start,
-                      @Param("endExclusive") LocalDate endExclusive);
+                      @Param("endExclusive") LocalDate endExclusive,
+                      @Param("categoryId") Long categoryId);
 
     // 改一笔：只允许改自己的、没删的；0 行表示不存在/不属于我/已删除
     // 前提：JDBC 默认 useAffectedRows=false，返回的是匹配行数，同值更新也算 1 行
@@ -105,7 +117,7 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
               AND user_id = #{userId}
               AND deleted_at IS NULL
             """)
-    int softDelete(@Param("id") Long id, @Param("userId") Long userId);
+    void softDelete(@Param("id") Long id, @Param("userId") Long userId);
 
     // 查一条自己的、没删的流水（改完要把最新值返回给前端）
     @Select("""

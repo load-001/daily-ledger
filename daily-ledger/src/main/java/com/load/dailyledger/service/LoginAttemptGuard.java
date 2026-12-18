@@ -12,7 +12,7 @@ import java.time.Duration;
 public class LoginAttemptGuard {
 
     private static final int MAX_FAILS = 5;
-    private static final Duration WINDOW = Duration.ofMinutes(15);
+    private static final Duration WINDOW = Duration.ofMinutes(5);
     private static final String PREFIX = "ledger:auth:fail:";
 
     private final StringRedisTemplate redisTemplate;

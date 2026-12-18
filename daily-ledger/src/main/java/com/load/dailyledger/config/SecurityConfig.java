@@ -38,6 +38,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/csrf", "/api/auth/register", "/api/auth/login",
                     "/actuator/health", "/error").permitAll()
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html",
+                    "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated())
 
             // 纯 JSON 接口：关掉 formLogin 的跳转和 httpBasic 的浏览器弹窗

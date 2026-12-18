@@ -15,7 +15,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.time.Year;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -70,7 +69,7 @@ public class ReportService {
         }
 
         BigDecimal total = expensesMapper.sumInRange(userId, start, endExclusive);
-        int count = (int) expensesMapper.countOfMonth(userId, start, endExclusive);
+        int count = (int) expensesMapper.countOfMonth(userId, start, endExclusive, null);
         BigDecimal lastMonthTotal = expensesMapper.sumInRange(userId, prevStart, start);
 
         List<CategoryTotal> rows = expensesMapper.sumByCategoryInRange(userId, start, endExclusive);

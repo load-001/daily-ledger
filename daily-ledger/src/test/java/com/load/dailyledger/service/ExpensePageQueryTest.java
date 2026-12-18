@@ -69,7 +69,7 @@ class ExpensePageQueryTest {
         insert(food, "99.00", LocalDate.of(2026, 9, 30), null);
         insert(food, "98.00", LocalDate.of(2026, 11, 1), null);
 
-        PageResult<ExpenseView> first = expenseService.listOfMonth(TEST_USER, "2026-10", 1, 2);
+        PageResult<ExpenseView> first = expenseService.listOfMonth(TEST_USER, "2026-10",null ,1, 2);
 
         assertEquals(3, first.total());
         assertEquals(2, first.pages());
@@ -77,7 +77,7 @@ class ExpensePageQueryTest {
         assertEquals(0, new BigDecimal("30.00").compareTo(first.records().get(0).amount()));
         assertEquals(0, new BigDecimal("20.00").compareTo(first.records().get(1).amount()));
 
-        PageResult<ExpenseView> second = expenseService.listOfMonth(TEST_USER, "2026-10", 2, 2);
+        PageResult<ExpenseView> second = expenseService.listOfMonth(TEST_USER, "2026-10",null, 2, 2);
         assertEquals(1, second.records().size());
         assertEquals(0, new BigDecimal("10.00").compareTo(second.records().get(0).amount()));
     }
@@ -89,7 +89,7 @@ class ExpensePageQueryTest {
         insert(food, "50.00", LocalDate.of(2026, 10, 5), null);
         insert(food, "70.00", LocalDate.of(2026, 10, 6), LocalDateTime.now());
 
-        PageResult<ExpenseView> result = expenseService.listOfMonth(TEST_USER, "2026-10", 1, 10);
+        PageResult<ExpenseView> result = expenseService.listOfMonth(TEST_USER, "2026-10",null, 1, 10);
 
         assertEquals(1, result.total());
         assertEquals(1, result.records().size());
@@ -99,7 +99,26 @@ class ExpensePageQueryTest {
     @Test
     void invalidMonthThrowsBadRequest() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> expenseService.listOfMonth(TEST_USER, "2026-13", 1, 10));
+                () -> expenseService.listOfMonth(TEST_USER, "2026-13",null, 1, 10));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    // 按分类筛选：只返回该分类的流水，total 也按分类算
+    @Test
+    void filtersByCategory() {
+        Categories transport = categoriesMapper.selectOne(new LambdaQueryWrapper<Categories>()
+            .eq(Categories::getName, "交通").eq(Categories::getUserId, 0L));
+        assertNotNull(transport, "seed 里应该有分类：交通");
+
+        insert(foodId(), "10.00", LocalDate.of(2026, 10, 1), null);
+        insert(transport.getId(), "20.00", LocalDate.of(2026, 10, 2), null);
+
+        PageResult<ExpenseView> filtered =
+            expenseService.listOfMonth(TEST_USER, "2026-10", transport.getId(), 1, 10);
+
+        assertEquals(1, filtered.total());
+        assertEquals(1, filtered.records().size());
+        assertEquals(transport.getId(), filtered.records().get(0).categoryId());
+        assertEquals(0, new BigDecimal("20.00").compareTo(filtered.records().get(0).amount()));
     }
 }

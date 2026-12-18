@@ -91,7 +91,7 @@ public class ExpenseService {
      * month 形如 2026-10，page 从 1 开始，size 取 1~100。
      * 日期区间用左闭右开，保证 expense_date 上的索引能生效。
      */
-    public PageResult<ExpenseView> listOfMonth(Long userId, String month, int page, int size) {
+    public PageResult<ExpenseView> listOfMonth(Long userId, String month, Long categoryId , int page, int size) {
 
         // 不传 month 就查当前月，时区和 today() 保持一致
         String m = (month == null || month.isBlank()) ? YearMonth.now(zone).toString() : month;
@@ -114,10 +114,10 @@ public class ExpenseService {
         LocalDate start = ym.atDay(1);
         LocalDate endExclusive = start.plusMonths(1);
 
-        long total = expensesMapper.countOfMonth(userId, start, endExclusive);
+        long total = expensesMapper.countOfMonth(userId, start, endExclusive,categoryId);
         List<ExpenseView> records = total == 0
             ? List.of()
-            : expensesMapper.pageOfMonth(userId, start, endExclusive, size, (long) (page - 1) * size);
+            : expensesMapper.pageOfMonth(userId, start, endExclusive, categoryId , size, (long) (page - 1) * size);
 
         return PageResult.of(records, total, page, size);
     }

@@ -103,7 +103,7 @@ MyBatis-Plus 3.5.x，SQL 显式书写。
 | users / categories / expenses / budgets | MySQL 8 | 需要事务、唯一约束、金额精度 |
 | 金额 | ```DECIMAL(12,2)``` | ```DOUBLE``` 会在 ```0.1 + 0.2``` 上出问题；Java 侧用 ```BigDecimal``` |
 | Session | Redis | 应用重启不掉登录；未来多实例可共享 |
-| 登录失败计数 | Redis，```login:fail:{email}:{ip}```，TTL 15 分钟 | 天然过期，不污染业务库 |
+| 登录失败计数 | Redis，```login:fail:{email}:{ip}```，TTL 5 分钟 | 天然过期，不污染业务库 |
 | 今日汇总 / 月度统计 / 预算 | Redis，Cache-Aside | 首页每次跑 3 条聚合 SQL，缓存后降到 1 次读 |
 
 缓存规则（这是设计，不是实现细节）：
@@ -234,7 +234,6 @@ Spring Security 表单 + Session，Session 存 Redis。
 | Pinia | 4 个页面的状态用不上全局 store |
 | TypeScript | 这个体量下类型收益抵不过学习成本 |
 | Element Plus | 组件库让包体翻倍，Bootstrap 5 够用 |
-| Swagger / SpringDoc | 10 个接口、前端自己写、测试由 MockMvc 覆盖，不解决实际问题 |
 | K8s | 单实例部署，编排能力用不上 |
 
 ## 后续复审触发条件
@@ -243,3 +242,7 @@ Spring Security 表单 + Session，Session 存 Redis。
 2. 单用户数据量超过 10 万条、报表变慢 → 决策 3 引入预聚合表。
 3. 需要多实例部署 → 决策 3 的缓存一致性策略要升级。
 4. 免费额度不可用 → 决策 6 切换到自建 VPS 或付费实例。
+
+## 复审更新
+
+- **2026-12-17：Swagger / SpringDoc 从「否决」改为「采用（dev-only）」。** 用途是求职展示：面试官可在浏览器直接查看接口、参数并试调，不必先读代码；它不替代测试。约束：只在本地 / 开发环境开启，生产按 PRD「不暴露 Swagger」关闭。安排在 Phase 4 收尾的第 20 步。
