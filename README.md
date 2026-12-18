@@ -1,4 +1,5 @@
 # Daily Ledger / 日账
+![CI](https://github.com/load-001/daily-ledger/actions/workflows/ci.yml/badge.svg)
 
 一个面向个人的每日记账 Web 应用：记一笔、看今天、管住这个月。
 
