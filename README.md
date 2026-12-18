@@ -198,6 +198,9 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 ## 文档
 
 - [产品需求（PRD）](docs/prd.md)
+- [架构说明](docs/architecture.md)
+- [测试报告](docs/test-report.md)
+- [开发踩坑记录](docs/pitfalls.md)
 - [架构决策记录 ADR-0001](docs/adr/0001-tech-stack.md)
 - [线框图说明](docs/wireframes/README.md)
 - 截图：`docs/screenshots/`
@@ -212,4 +215,4 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 
 ## License
 
-MIT
+[MIT](LICENSE)
