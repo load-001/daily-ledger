@@ -10,4 +10,15 @@ const router = createRouter({
   ],
 })
 
+// 进需要登录的页面前先确认登录态；不这样的话页面组件会先发出一连串 401 请求
+router.beforeEach(async (to) => {
+  if (to.path === '/login') return true
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'include' })
+    return res.ok ? true : '/login'
+  } catch {
+    return '/login'
+  }
+})
+
 export default router
