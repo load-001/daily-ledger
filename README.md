@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/load-001/daily-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/load-001/daily-ledger/actions/workflows/ci.yml)
 
-一个面向个人的每日记账 Web 应用：**记一笔 → 看今天 → 看这个月花超了没**。
+一个面向个人的每日记账 Web 应用：**记一笔 → 看今天 → 看这个月花超了没**。界面是复古报纸版式——报头、双线栏、暖纸底色。
 
 > 当前状态：本地完整可运行（Spring Boot + Vue 3 + MySQL + Redis + 测试 + CI）；**在线演示尚未部署**。
 
@@ -11,7 +11,9 @@
 ![首页](docs/screenshots/home.png)
 
 <details>
-<summary>更多截图（流水 / 月报 / 手机月报）</summary>
+<summary>更多截图（登录 / 流水 / 月报 / 手机月报）</summary>
+
+![登录](docs/screenshots/login.png)
 
 ![流水](docs/screenshots/expenses.png)
 
@@ -199,6 +201,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 
 - [产品需求（PRD）](docs/prd.md)
 - [架构说明](docs/architecture.md)
+- [部署手册（Render + TiDB + Redis Cloud）](docs/deployment.md)
 - [测试报告](docs/test-report.md)
 - [开发踩坑记录](docs/pitfalls.md)
 - [架构决策记录 ADR-0001](docs/adr/0001-tech-stack.md)
@@ -207,7 +210,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 
 ## 已知限制 / 下一步
 
-- **在线演示尚未部署**（后续计划：Render Free + TiDB Cloud Serverless + Redis Cloud Free）。
+- **在线演示尚未部署**；部署配置（Dockerfile + render.yaml + application-prod.yml）已就绪，步骤见 [部署手册](docs/deployment.md)。
 - 测试直接连本地开发库（mysql 3307）；CI 用独立 service container。还没有用 Testcontainers 做本地测试环境隔离。
 - 没有做 JMeter 压测；性能相关只有索引设计与 EXPLAIN 分析。
 - 量级定位是个人使用；没有人人高并发 / 多实例的部署。

@@ -20,7 +20,9 @@ const trendCanvas = ref(null)
 let categoryChart = null
 let trendChart = null
 
-const COLORS = ['#0d6efd', '#ffc107', '#198754', '#dc3545', '#6f42c1', '#fd7e14', '#20c997', '#6c757d']
+const COLORS = ['#7a2b20', '#9a742b', '#5e6b48', '#8a5d3b', '#3e5a60', '#a97953', '#544737', '#9a4435']
+Chart.defaults.font.family = '"' + 'Georgia' + '", "Times New Roman", "Songti SC", "STSong", "SimSun", serif'
+Chart.defaults.color = '#46372b'
 
 const remaining = computed(() => {
   if (report.value?.budgetAmount == null) return null
@@ -85,7 +87,7 @@ function renderCharts() {
         datasets: [{
           label: '每日支出',
           data: r.dailyTrend.map((d) => Number(d.amount)),
-          backgroundColor: 'rgba(13, 110, 253, 0.55)',
+          backgroundColor: 'rgba(122, 43, 32, 0.55)',
           borderRadius: 4,
         }],
       },
@@ -147,8 +149,11 @@ onBeforeUnmount(destroyCharts)
 
 <template>
   <div class="container pb-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h1 class="h4 mb-0">月报</h1>
+    <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-2">
+      <div>
+        <div class="page-kicker">MONTHLY REPORT</div>
+        <h1 class="page-title">月末月报</h1>
+      </div>
       <input class="form-control form-control-sm w-auto" type="month" v-model="month"
              :max="maxMonth" aria-label="月份" @change="load" />
     </div>

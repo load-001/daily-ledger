@@ -1,0 +1,56 @@
+# 生产配置：Render + TiDB Cloud Serverless + Redis Cloud（免费方案）
+# 通过 SPRING_PROFILES_ACTIVE=prod 激活，会覆盖 application.yaml 里的开发默认值
+spring:
+  datasource:
+    # TiDB Cloud Serverless 强制 TLS：sslMode=REQUIRED
+    url: "jdbc:mysql://${DB_HOST}:${DB_PORT:4000}/${DB_NAME:daily_ledger}?useUnicode=true&characterEncoding=utf8&sslMode=REQUIRED&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:default}
+      password: ${REDIS_PASSWORD}
+      ssl:
+        enabled: ${REDIS_SSL_ENABLED:true}
+      timeout: 3s
+
+server:
+  # Render 会注入 PORT
+  port: ${PORT:8080}
+  # Render 在反代后面：解析 X-Forwarded-*，限流才能拿到真实 IP
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+        same-site: lax
+  error:
+    include-message: never
+    include-binding-errors: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+mybatis-plus:
+  configuration:
+    # 生产不要每一条 SQL 都打到 stdout
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: info
+    com.load.dailyledger: info

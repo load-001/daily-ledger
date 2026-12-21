@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+**/.idea
+frontend/node_modules
+frontend/dist
+daily-ledger/target
+docs
+*.log
+.env
+daily-ledger/.env

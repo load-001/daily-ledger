@@ -74,6 +74,14 @@ onMounted(load)
     <div v-if="loading" class="text-center text-muted py-5">加载中…</div>
 
     <template v-else>
+      <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-2">
+        <div>
+          <div class="page-kicker">THE DAILY LEDGER</div>
+          <h1 class="page-title">今日账目</h1>
+        </div>
+        <div class="small text-muted pb-1">{{ summary.date }}</div>
+      </div>
+
       <div class="row g-3">
         <div class="col-12 col-lg-7">
           <div class="card border-0 shadow-sm h-100">

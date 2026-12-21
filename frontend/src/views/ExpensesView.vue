@@ -102,8 +102,11 @@ onMounted(async () => {
 
 <template>
   <div class="container pb-5">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-      <h1 class="h4 mb-0">流水</h1>
+    <div class="page-head d-flex flex-wrap justify-content-between align-items-end gap-2">
+      <div>
+        <div class="page-kicker">LEDGER</div>
+        <h1 class="page-title">账本流水</h1>
+      </div>
       <div class="d-flex flex-wrap gap-2">
         <input class="form-control form-control-sm w-auto" type="month" v-model="month"
                :max="maxMonth" aria-label="月份" @change="onFilterChange" />
