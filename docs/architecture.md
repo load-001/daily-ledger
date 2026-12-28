@@ -1,6 +1,6 @@
 # Daily Ledger 架构说明
 
-> 最后更新：2026-12-18。对应 main 分支；启动方式与接口列表见 [README](../README.md)。
+> 最后更新：2026-12-28。对应 main 分支；启动方式与接口列表见 [README](../README.md)。第 8 节是 v1.1 管理员模块规划（尚未实现）。
 
 ## 1. 总览
 
@@ -40,6 +40,8 @@ Spring Boot 3.2.5 (Java 21)
 | `exception/` | `GlobalExceptionHandler`：把异常收成 `{code, message, errors?}` |
 
 依赖方向只有 Controller → Service → Mapper。**userId 一律来自 Session 里的 `LoginUser`，从不从请求体或 query 取**——这是整个数据隔离的前提。
+
+> v1.1 规划新增 `AdminController` / `AdminService` / `AdminAuditLog` 等，见第 8 节。
 
 ## 3. 请求链路
 
@@ -99,6 +101,7 @@ erDiagram
 | `budgets` | user_id, budget_month DATE（当月 1 日）, amount | UNIQUE(user_id,budget_month)、CHECK(DAY(budget_month)=1) |
 
 - Flyway：`V1__init_schema.sql` 建表 + 7 个系统分类；`V2__budget_month_first_day.sql` 加月首日 CHECK；`V3__add_study_category.sql` 补「学习」(sort_order=70)。
+- v1.1 计划的 `V4` 迁移会给 `users` 加 `role` / `enabled` 并建 `admin_audit_log`，见第 8 节。
 - 金额用 `DECIMAL(12,2)` + Java `BigDecimal`，不用 double。
 - 所有业务查询显式带 `user_id = #{userId}`；按 id 的读写一律同时校验 `user_id`，影响 0 行统一 404，不区分「不存在 / 不是你的 / 已删除」，避免资源枚举。
 - 软删除：`expenses.deleted_at`；所有读 SQL 显式 `deleted_at IS NULL`（没有用 `@TableLogic`——手写 SQL 下注解管不到，显式写反而不会漏）。
@@ -138,7 +141,60 @@ erDiagram
 - CI（`.github/workflows/ci.yml`）：GitHub 托管 Ubuntu runner，MySQL 8 + Redis 7 service containers（通过 `DB_* / REDIS_*` 环境变量覆盖 `application.yaml` 的本地默认），先 Node 22 上 `npm ci && npm run build`，再 `mvn -B verify`。
 - 部署（暂缓）：计划 Render Free + TiDB Cloud Serverless + Redis Cloud Free；目前**尚未部署**。
 
-## 8. 已知债务 / 边界
+## 8. 管理员模块（v1.1 规划，尚未实现）
+
+> 现状：当前代码里 `users` 没有 `role` / `enabled`，`LoginUser` 的权限固定是 `ROLE_USER`，`SecurityConfig` 只区分登录 / 未登录；没有 `/api/admin/**` 接口，也没有 `/admin` 页面。下面都是 v1.1 的设计，代码实现后要把状态改成「已实现」。
+
+### 8.1 权限模型
+
+- 角色只有两个：`USER`（默认）、`ADMIN`；注册永远得到 `USER`，注册请求体不接受 `role`。
+- `users` 加 `role VARCHAR(16) NOT NULL DEFAULT 'USER'` 与 `enabled TINYINT(1) NOT NULL DEFAULT 1`（Flyway V4）。
+- `LoginUser.getAuthorities()` 根据数据库 role 返回 `ROLE_USER` / `ROLE_ADMIN`；`LoginUser.isEnabled()` 读 `enabled`。
+- 授权规则在 `SecurityConfig` 里，**放在 `anyRequest().authenticated()` 之前**：
+
+  ```java
+  requestMatchers("/api/admin/**").hasRole("ADMIN")
+  ```
+
+- 未登录 → 现有 `authenticationEntryPoint` 的 `401 {"code":401,"message":"未登录"}`；
+- 已登录但非 ADMIN → `403`，要新增 `accessDeniedHandler` 返回 `{"code":403,"message":"无权限访问"}`（现在没有自定义 403 handler，会返回 Spring 默认 Forbidden 体）。
+- 前端隐藏菜单 / 路由守卫只是交互体验，**最终授权在服务端**。
+
+### 8.2 管理边界（最小权限）
+
+- ADMIN 只能：看平台只读概览、按关键词查用户列表、启用/禁用用户。
+- **默认不能读普通用户的流水明细**；管理员接口返回的是聚合数据 + 用户元数据，不复用 `Users` 实体（避免带出 `passwordHash`）。
+- 不能禁用自己；不能禁用最后一个 ADMIN（抛 400）。
+- 被禁用的用户不能再次登录（`isEnabled()` 为 false）；已有 Session 最长 30 分钟自然过期。「立即踢下线」要读写 Spring Session 的 principal index，列为后续增强。
+- 所有管理员写操作写 `admin_audit_log`（admin_user_id、action、target_user_id、created_at、结果摘要），不记密码 / Session / 完整 token。
+
+### 8.3 API 草案（实现时可微调）
+
+| 方法 | 路径 | 权限 | 内容 |
+|---|---|---|---|
+| GET | `/api/admin/overview` | ADMIN | 平台用户数、启用用户数、总流水笔数、总金额等聚合数据 |
+| GET | `/api/admin/users?keyword=&page=&size=` | ADMIN | 用户列表（分页、关键词），返回 `AdminUserView`，不含 passwordHash |
+| PATCH | `/api/admin/users/{id}/status` | ADMIN | 请求体 `{ "enabled": true/false }`，启用/禁用；校验「不能操作自己 / 最后一个管理员」 |
+
+建议新增 `AdminController`、`AdminService`、`AdminAuditLogMapper`、`AdminUserView`、`UpdateUserStatusRequest`；用户列表分页复用 `PageResult`。
+
+### 8.4 前端接点
+
+- `/api/auth/me` 的 `UserView` 增加 `role` —— `App.vue` 的 `me` 才能判断是否显示「管理」入口。
+- 新增 `/admin` 路由（懒加载），`meta.requiresAdmin`；路由守卫在 `me.role !== 'ADMIN'` 时回首页，不能只判断「登录了没」。
+- 页面：概览统计卡、用户搜索框、分页表格、启用/禁用按钮；遇到 403 显示明确提示，不能卡死。
+
+### 8.5 初始化管理员
+
+- 用启动环境变量（如 `ADMIN_EMAIL` / `ADMIN_PASSWORD`）在 `ApplicationRunner` 中「如果不存在则创建」一个 `ADMIN`，密码用 BCrypt；**不把明文密码写进代码或迁移**。
+- 未配置变量时不创建管理员；不要每次启动都重置已有账号的密码与角色。
+- 生产上首登后应改密（后续可加）。
+
+### 8.6 测试
+
+权限相关测试（匿名 401 / USER 403 / ADMIN 200、列表不泄露 passwordHash、不能禁用自己或最后一个 ADMIN、审计有记录、被禁用用户登录失败）见 [测试报告第 7 节](test-report.md)。
+
+## 9. 已知债务 / 边界
 
 1. 登录成功后没有 `request.changeSessionId()`，没做 session fixation 轮换。
 2. `remove` 里 `softDelete` 的返回值被忽略：并发重复删除时第二次可能也返回 204（顺序重复删会 404）。
@@ -149,10 +205,11 @@ erDiagram
 7. PRD 有少量口径与实现不一致（密码最大长度、预算是否允许 0）；待统一。
 8. 线上部署、生产配置（关闭 SQL 日志 / Swagger / actuator 详情、forward-headers、cookie Secure）还没做。
 
-## 9. 相关文档
+## 10. 相关文档
 
 - [产品需求 PRD](prd.md)
 - [测试报告](test-report.md)
 - [开发踩坑记录](pitfalls.md)
 - [技术选型 ADR-0001](adr/0001-tech-stack.md)
+- [管理员角色与最小 RBAC ADR-0002](adr/0002-admin-rbac.md)
 - [线框图说明](wireframes/README.md)

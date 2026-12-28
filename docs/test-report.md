@@ -6,6 +6,8 @@
 - 运行命令：`cd daily-ledger && mvn -B verify`
 - 结果：**Tests run: 71, Failures: 0, Errors: 0, Skipped: 0 → BUILD SUCCESS**；GitHub Actions 最近一次（run #5）也是 success
 
+> 本文档当前记录 v1.0（71 个用例 / 95.4% 行覆盖）。v1.1 管理员模块测试计划见第 7 节，尚待实现。
+
 ## 1. 测试策略
 
 一个后端小项目，测试重点放在**业务规则与安全边界**，不做为了覆盖率而写 getter 的测试。
@@ -121,8 +123,30 @@
 - 没有性能测试（JMeter）和容量数据。
 - 本地测试连开发库 3307，未引入 Testcontainers / 独立测试 schema。
 - 分支覆盖率 17.8%，未单独评估。
+- 管理员 / RBAC / 审计功能还没有实现（测试计划见第 7 节）。
 
-## 7. 如何复现
+## 7. 管理员模块测试计划（v1.1，待实现）
+
+> 现状：管理员模块还没有代码，以下用例**尚未实现**。实现后把这一节并入上面的用例清单，并**重新统计测试总数与覆盖率**（现在的 71 个 / 95.4% 是 v1.0 基线）。
+
+| 编号 | 用例 | 期望 |
+|---|---|---|
+| ADM-01 | 匿名 GET `/api/admin/overview` | 401 JSON `{"code":401,"message":"未登录"}` |
+| ADM-02 | 普通 USER 访问 `/api/admin/overview`、`/api/admin/users` | 403 JSON（`code:403`，不是 Spring 默认 Forbidden 文本） |
+| ADM-03 | ADMIN 访问 overview | 200；含用户数、启用水数、总金额等聚合字段 |
+| ADM-04 | ADMIN 查用户列表 | 有 email / displayName / role / enabled；响应里**没有** `passwordHash` |
+| ADM-05 | 注册时带上 `role: "ADMIN"`（JSON 未知字段） | 新用户仍是 USER；role 由服务端决定 |
+| ADM-06 | 管理员 PATCH 自己 `enabled:false` | 400，账号保持启用 |
+| ADM-07 | 管理员试图禁用最后一个可用的 ADMIN | 400，不能出现 0 个可用管理员 |
+| ADM-08 | 被禁用的用户再次登录 | 被拒绝（401/403），不能进入系统 |
+| ADM-09 | ADMIN 执行一次成功的启用/禁用 | `admin_audit_log` 新增一行：管理员 id、动作、目标用户、时间；不含密码 / Session |
+| ADM-10 | 匿名/USER 访问 `/admin` 页面 | 守卫生效回首页；直接访问不显示数据 |
+| ADM-11 | 管理员账号初始化 | 没有管理员时用配置创建；重复启动不重复创建、不覆盖已有密码；无明文密码入库 / 打日志 |
+| ADM-12 | 管理员接口的 401/403 统一响应 | 与 `ErrorResponse` 结构一致，前端能显示 `message` |
+
+补充：`ADM-01~04` 是必测的「权限矩阵」；`ADM-06~08` 是「保护最后一个管理员 / 被禁用后不能登录」的边界；`ADM-09` 是审计证据。
+
+## 8. 如何复现
 
 ```powershell
 cd D:\cx332\Projects\daily-ledger\daily-ledger

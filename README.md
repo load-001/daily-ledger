@@ -205,6 +205,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 - [测试报告](docs/test-report.md)
 - [开发踩坑记录](docs/pitfalls.md)
 - [架构决策记录 ADR-0001](docs/adr/0001-tech-stack.md)
+- [管理员角色与最小 RBAC ADR-0002](docs/adr/0002-admin-rbac.md)
 - [线框图说明](docs/wireframes/README.md)
 - 截图：`docs/screenshots/`
 
@@ -215,6 +216,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 - 没有做 JMeter 压测；性能相关只有索引设计与 EXPLAIN 分析。
 - 量级定位是个人使用；没有人人高并发 / 多实例的部署。
 - 分支覆盖率偏低（17.8%）主要受 Lombok 生成的 equals/hashCode 影响，覆盖门禁只看行覆盖率。
+- **v1.1 管理员模块（规划，尚未实现）**：ADMIN 角色、用户列表 / 启用禁用、审计日志；详见 [PRD 第 11 节](docs/prd.md) 与 [ADR-0002](docs/adr/0002-admin-rbac.md)。
 
 ## License
 
