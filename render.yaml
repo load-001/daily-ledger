@@ -37,3 +37,8 @@ services:
         sync: false
       - key: REDIS_SSL_ENABLED
         value: "true"
+      # 首次启动创建管理员（只在邮箱不存在时创建；不填则不创建）
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

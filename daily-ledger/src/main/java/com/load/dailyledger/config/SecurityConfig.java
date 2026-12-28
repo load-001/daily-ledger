@@ -14,6 +14,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
+import java.io.IOException;
+
 // 安全配置：Session 承载登录态，CSRF token 放 cookie，未登录统一返回 401 JSON
 @Configuration
 public class SecurityConfig {
@@ -41,8 +43,10 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html",
                     "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 // 前端 SPA 页面与静态资源匿名可拿（页面自己用 /api/auth/me 判断登录）
-                .requestMatchers("/", "/login", "/expenses", "/reports",
+                .requestMatchers("/", "/login", "/expenses", "/reports", "/admin",
                     "/index.html", "/assets/**", "/favicon.ico", "/favicon.svg", "/icons.svg").permitAll()
+                // 管理员接口必须先在这里拦住；不能只靠前端隐藏入口
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
 
             // 纯 JSON 接口：关掉 formLogin 的跳转和 httpBasic 的浏览器弹窗
@@ -56,14 +60,17 @@ public class SecurityConfig {
                 .deleteCookies("SESSION")
                 .invalidateHttpSession(true))
 
-            // 未登录时返回 401 JSON，而不是重定向到登录页
-            .exceptionHandling(e -> e.authenticationEntryPoint(
-                (req, res, ex) -> {
-                res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                res.setContentType("application/json;charset=UTF-8");
-                res.getWriter().write("{\"code\":401,\"message\":\"未登录\"}");
-            }));
+            // 未登录 401 JSON；已登录但权限不够 403 JSON（不要落成 Spring 默认 Forbidden 文本）
+            .exceptionHandling(e -> e
+                .authenticationEntryPoint((req, res, ex) -> writeJson(res, 401, "未登录"))
+                .accessDeniedHandler((req, res, ex) -> writeJson(res, 403, "无权限访问")));
         return http.build();
+    }
+
+    private static void writeJson(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write("{\"code\":" + status + ",\"message\":\"" + message + "\"}");
     }
 
     // 暴露给 controller，登录时手动走一次用户名密码认证

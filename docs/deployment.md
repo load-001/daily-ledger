@@ -89,6 +89,7 @@ git push origin main
 3. 页面会让你填 `sync: false` 的秘密变量：
    - `DB_HOST`、`DB_USER`、`DB_PASSWORD`：TiDB 的 Host / User / Password
    - `REDIS_HOST`、`REDIS_PORT`、`REDIS_USERNAME`、`REDIS_PASSWORD`：Redis 的
+   - `ADMIN_EMAIL`、`ADMIN_PASSWORD`：首次启动要创建的管理员邮箱和密码（**必须一起填**；密码不要写进 Git）
 4. 其他已经在 `render.yaml` 里写好，**不要改**：
 
 | 环境变量 | 值 | 为什么 |
@@ -100,6 +101,10 @@ git push origin main
 | `SPRINGDOC_ENABLED` | `false` | 生产不暴露 Swagger |
 | `JAVA_TOOL_OPTIONS` | `-Xmx300m` | 自由实例只有 512 MB 内存，限制堆大小 |
 | `TZ` | `Asia/Shanghai` | 与业务时区一致 |
+| `ADMIN_EMAIL`（sync:false） | 你的管理员邮箱 | 首次启动时创建 ADMIN |
+| `ADMIN_PASSWORD`（sync:false） | 强密码 | 只用于首次创建，BCrypt 存库；不会覆盖已有账号 |
+
+> `AdminBootstrap` 只在 `ADMIN_EMAIL` 的账号**不存在**时创建 ADMIN。如果邮箱已经是普通用户，不会自动提升；需要改数据库 `UPDATE users SET role='ADMIN' WHERE email='...';` 并重新登录。至少 8 位、建议 12 位以上。
 
 5. **Create Web Service / Apply**，等构建（第一次拉 Docker 镜像 + Maven 依赖，约 5–10 分钟）。
 6. 成功后复制页面上的 `https://xxx.onrender.com` 地址。
@@ -122,6 +127,10 @@ Build 步骤大致是：`node:22 npm ci && npm run build` → `maven package -Ds
 | 7 | 访问 `/swagger-ui.html` | 404（生产关闭） |
 | 8 | 浏览器 Cookie | `SESSION` / `XSRF-TOKEN` 带 `Secure`、`HttpOnly` |
 | 9 | 等 15 分钟后访问 | 能唤醒；首页可能慢几十秒（Render Free 休眠，不是 bug） |
+| 10 | 用 `ADMIN_EMAIL` 的管理员登录 | 顶部出现「管理」入口，`/admin` 可进，概览/用户列表有数据 |
+| 11 | 普通账号访问 `/api/admin/overview` | 403 JSON `{"code":403,"message":"无权限访问"}` |
+| 12 | 管理员禁用普通账号，再让该账号登录 | 403「账号已被禁用」；重新启用后可登录；`admin_audit_log` 多一行 |
+| 13 | 管理员点自己禁用；或禁用最后一个启用的 ADMIN | 400，状态不变，不写审计 |
 
 **测试限流用真实 IP**：`forward-headers-strategy=framework` 已经打开，Render 的 `X-Forwarded-For` 会被 Tomcat 解析。第一次请求后可用日志确认没有全站同一个 IP。
 

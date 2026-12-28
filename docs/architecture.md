@@ -1,10 +1,10 @@
 # Daily Ledger 架构说明
 
-> 最后更新：2026-12-28。对应 main 分支；启动方式与接口列表见 [README](../README.md)。第 8 节是 v1.1 管理员模块规划（尚未实现）。
+> 最后更新：2026-12-28。对应 main 分支；启动方式与接口列表见 [README](../README.md)。第 8 节是 v1.1 管理员模块（已实现）。
 
 ## 1. 总览
 
-Daily Ledger 是**一个 Spring Boot 单体应用 + 一个 Vue 3 SPA**。后端提供 JSON API、Session 认证和业务规则，前端是 4 个页面（登录、首页、流水、月报）。
+Daily Ledger 是**一个 Spring Boot 单体应用 + 一个 Vue 3 SPA**。后端提供 JSON API、Session 认证和业务规则，前端是 5 个页面（登录、首页、流水、月报、管理台）。
 
 ```
 浏览器
@@ -41,7 +41,7 @@ Spring Boot 3.2.5 (Java 21)
 
 依赖方向只有 Controller → Service → Mapper。**userId 一律来自 Session 里的 `LoginUser`，从不从请求体或 query 取**——这是整个数据隔离的前提。
 
-> v1.1 规划新增 `AdminController` / `AdminService` / `AdminAuditLog` 等，见第 8 节。
+> v1.1 已新增 `AdminController` / `AdminService` / `AdminAuditLog` 等，见第 8 节。
 
 ## 3. 请求链路
 
@@ -101,7 +101,7 @@ erDiagram
 | `budgets` | user_id, budget_month DATE（当月 1 日）, amount | UNIQUE(user_id,budget_month)、CHECK(DAY(budget_month)=1) |
 
 - Flyway：`V1__init_schema.sql` 建表 + 7 个系统分类；`V2__budget_month_first_day.sql` 加月首日 CHECK；`V3__add_study_category.sql` 补「学习」(sort_order=70)。
-- v1.1 计划的 `V4` 迁移会给 `users` 加 `role` / `enabled` 并建 `admin_audit_log`，见第 8 节。
+- v1.1 的 `V4` 迁移已给 `users` 加 `role` / `enabled` 并建 `admin_audit_log`，见第 8 节。
 - 金额用 `DECIMAL(12,2)` + Java `BigDecimal`，不用 double。
 - 所有业务查询显式带 `user_id = #{userId}`；按 id 的读写一律同时校验 `user_id`，影响 0 行统一 404，不区分「不存在 / 不是你的 / 已删除」，避免资源枚举。
 - 软删除：`expenses.deleted_at`；所有读 SQL 显式 `deleted_at IS NULL`（没有用 `@TableLogic`——手写 SQL 下注解管不到，显式写反而不会漏）。
@@ -135,15 +135,15 @@ erDiagram
 
 ## 7. 构建与交付
 
-- 后端测试：`cd daily-ledger && mvn -B verify` → 71 个测试 + JaCoCo report + LINE ≥ 80% gate（当前 95.4%）。
+- 后端测试：`cd daily-ledger && mvn -B verify` → 83 个测试 + JaCoCo report + LINE ≥ 80% gate（当前 96.0%）。
 - 前端：`cd frontend && npm install && npm run dev`（开发，5173 代理 8080）；`npm run build` 产出 `frontend/dist`。
 - 打包：`maven-resources-plugin` 在 `process-resources` 把 `frontend/dist` 复制到 `target/classes/static` → `spring-boot:repackage` 打出 fat jar → `java -jar` 单端口 8080。
 - CI（`.github/workflows/ci.yml`）：GitHub 托管 Ubuntu runner，MySQL 8 + Redis 7 service containers（通过 `DB_* / REDIS_*` 环境变量覆盖 `application.yaml` 的本地默认），先 Node 22 上 `npm ci && npm run build`，再 `mvn -B verify`。
-- 部署（暂缓）：计划 Render Free + TiDB Cloud Serverless + Redis Cloud Free；目前**尚未部署**。
+- 部署：配置已准备（Render Free + TiDB Cloud Serverless + Redis Cloud Free）；线上部署尚未确认成功。
 
-## 8. 管理员模块（v1.1 规划，尚未实现）
+## 8. 管理员模块（v1.1，已实现）
 
-> 现状：当前代码里 `users` 没有 `role` / `enabled`，`LoginUser` 的权限固定是 `ROLE_USER`，`SecurityConfig` 只区分登录 / 未登录；没有 `/api/admin/**` 接口，也没有 `/admin` 页面。下面都是 v1.1 的设计，代码实现后要把状态改成「已实现」。
+> v1.1 已实现：`users.role/enabled`、`LoginUser` 的 `ROLE_ADMIN`、`SecurityConfig` 的 `/api/admin/**` 授权、`/admin` 页面、审计日志与管理台均已落地。
 
 ### 8.1 权限模型
 
@@ -157,7 +157,7 @@ erDiagram
   ```
 
 - 未登录 → 现有 `authenticationEntryPoint` 的 `401 {"code":401,"message":"未登录"}`；
-- 已登录但非 ADMIN → `403`，要新增 `accessDeniedHandler` 返回 `{"code":403,"message":"无权限访问"}`（现在没有自定义 403 handler，会返回 Spring 默认 Forbidden 体）。
+- 已登录但非 ADMIN → `403`，`accessDeniedHandler` 返回 `{"code":403,"message":"无权限访问"}` JSON。
 - 前端隐藏菜单 / 路由守卫只是交互体验，**最终授权在服务端**。
 
 ### 8.2 管理边界（最小权限）
@@ -168,7 +168,7 @@ erDiagram
 - 被禁用的用户不能再次登录（`isEnabled()` 为 false）；已有 Session 最长 30 分钟自然过期。「立即踢下线」要读写 Spring Session 的 principal index，列为后续增强。
 - 所有管理员写操作写 `admin_audit_log`（admin_user_id、action、target_user_id、created_at、结果摘要），不记密码 / Session / 完整 token。
 
-### 8.3 API 草案（实现时可微调）
+### 8.3 API（已实现）
 
 | 方法 | 路径 | 权限 | 内容 |
 |---|---|---|---|
@@ -176,7 +176,7 @@ erDiagram
 | GET | `/api/admin/users?keyword=&page=&size=` | ADMIN | 用户列表（分页、关键词），返回 `AdminUserView`，不含 passwordHash |
 | PATCH | `/api/admin/users/{id}/status` | ADMIN | 请求体 `{ "enabled": true/false }`，启用/禁用；校验「不能操作自己 / 最后一个管理员」 |
 
-建议新增 `AdminController`、`AdminService`、`AdminAuditLogMapper`、`AdminUserView`、`UpdateUserStatusRequest`；用户列表分页复用 `PageResult`。
+实际新增 `AdminController`、`AdminService`、`AdminAuditLogMapper`、`AdminAuditLog`、`AdminUserView`、`AdminOverview`、`UserStatusRequest`、`AdminBootstrap`；用户列表分页复用 `PageResult`。
 
 ### 8.4 前端接点
 
@@ -186,13 +186,13 @@ erDiagram
 
 ### 8.5 初始化管理员
 
-- 用启动环境变量（如 `ADMIN_EMAIL` / `ADMIN_PASSWORD`）在 `ApplicationRunner` 中「如果不存在则创建」一个 `ADMIN`，密码用 BCrypt；**不把明文密码写进代码或迁移**。
-- 未配置变量时不创建管理员；不要每次启动都重置已有账号的密码与角色。
+- `AdminBootstrap`（ApplicationRunner）读取环境变量 `ADMIN_EMAIL` / `ADMIN_PASSWORD`：不存在才创建 `ADMIN`，密码用 BCrypt；**不把明文密码写进代码或迁移**。
+- 未配置变量时不创建管理员；每次启动不重置已有账号的密码与角色，也不会把已存在的 USER 自动提升为 ADMIN。
 - 生产上首登后应改密（后续可加）。
 
 ### 8.6 测试
 
-权限相关测试（匿名 401 / USER 403 / ADMIN 200、列表不泄露 passwordHash、不能禁用自己或最后一个 ADMIN、审计有记录、被禁用用户登录失败）见 [测试报告第 7 节](test-report.md)。
+权限相关测试（匿名 401 / USER 403 / ADMIN 200、列表不泄露 passwordHash、不能禁用自己或最后一个 ADMIN、审计有记录、被禁用用户登录失败）已实现：`AdminApiTest` 9 条 + `AdminBootstrapTest` 3 条，见 [测试报告第 7 节](test-report.md)。
 
 ## 9. 已知债务 / 边界
 
@@ -200,10 +200,10 @@ erDiagram
 2. `remove` 里 `softDelete` 的返回值被忽略：并发重复删除时第二次可能也返回 204（顺序重复删会 404）。
 3. 没有物理外键，可能产生孤儿行；当前由业务查询保证一致。
 4. 测试直接把本地开发库（3307）当测试库；CI 用独立容器。还没上 Testcontainers。
-5. 分支覆盖率只有 17.8%（Lombok 生成 equals/hashCode 等造成）；只以 95.4% 行覆盖率作门禁。
+5. 分支覆盖率只有 20.6%（Lombok 生成 equals/hashCode 等造成）；只以 96.0% 行覆盖率作门禁。
 6. 还没有前端自动化测试（做过 Puppeteer 手工端到端验证，脚本没入仓库）；没有 JMeter 压测数据。
 7. PRD 有少量口径与实现不一致（密码最大长度、预算是否允许 0）；待统一。
-8. 线上部署、生产配置（关闭 SQL 日志 / Swagger / actuator 详情、forward-headers、cookie Secure）还没做。
+8. 生产配置（Dockerfile、`application-prod.yml`、关闭 SQL 日志 / Swagger / actuator 详情、forward-headers、cookie Secure）已准备；线上部署尚未确认成功。
 
 ## 10. 相关文档
 

@@ -1,6 +1,6 @@
 # ADR 0002 · v1.1 管理员角色与最小 RBAC
 
-- 状态：提议中（v1.1 规划，**尚未实现**）
+- 状态：已接受（v1.1 已实现）
 - 日期：2026-12-28
 - 相关：[PRD 第 11 节](../prd.md)、[架构第 8 节](../architecture.md)
 
@@ -32,12 +32,12 @@ v1.0 是「个人每日记账」：所有用户权限相同，数据以 `user_id
 
 ## 后果
 
-- 需要新的 Flyway `V4`：`users.role`、`users.enabled`、`admin_audit_log`；
+- 已新增 Flyway `V4`：`users.role`、`users.enabled`、`admin_audit_log`；
   `LoginUser` / `UserView` 增加 `role`；前端 `/api/auth/me` 的返回里带上 role。
-- `LoginUser.getAuthorities()` 按角色变化；现有 `ROLE_USER` 相关代码 / 测试要适配。
-- 需要新增 AdminController / AdminService / AdminUserView / 审计 Mapper、前端 `/admin` 页面与守卫。
-- 需要新增权限矩阵、边界、审计等测试；现有 71 个测试之外，覆盖率数字需重新统计。
-- 新增管理员初始化配置；多一个需要运维管理的 secret。
+- `LoginUser.getAuthorities()` 已按角色返回 `ROLE_USER` / `ROLE_ADMIN`。
+- 已新增 `AdminController` / `AdminService` / `AdminUserView` / `AdminAuditLogMapper` / `AdminBootstrap`、前端 `/admin` 页面与守卫。
+- 已新增权限矩阵、边界、审计等测试：`AdminApiTest` 9 条 + `AdminBootstrapTest` 3 条，测试总数 83，行覆盖率 96.0%。
+- 已新增管理员初始化环境变量（`ADMIN_EMAIL` / `ADMIN_PASSWORD`）；多一个需要运维管理的 secret。
 
 ## 被否决的方案
 

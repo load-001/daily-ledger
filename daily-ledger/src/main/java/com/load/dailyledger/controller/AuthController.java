@@ -26,6 +26,7 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.security.authentication.DisabledException;
 
 import java.util.Map;
 
@@ -88,7 +89,9 @@ public class AuthController {
 
             loginAttemptGuard.onSuccess(email, ip);
             LoginUser user = (LoginUser) auth.getPrincipal();
-            return ResponseEntity.ok(new UserView(user.id(), user.email(), user.displayName()));
+            return ResponseEntity.ok(new UserView(user.id(), user.email(), user.displayName(), user.role()));
+        } catch (DisabledException e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "账号已被禁用");
         } catch (BadCredentialsException e) {
             loginAttemptGuard.onFailure(email, ip);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "邮箱或密码错误");
@@ -100,8 +103,6 @@ public class AuthController {
     @GetMapping("/me")
     public UserView me(Authentication authentication) {
         LoginUser user = CurrentUser.require(authentication);
-        return new UserView(user.id(), user.email(), user.displayName());
+        return new UserView(user.id(), user.email(), user.displayName(), user.role());
     }
-
-
 }

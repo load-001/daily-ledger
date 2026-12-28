@@ -1,12 +1,12 @@
 # Daily Ledger 测试报告
 
-- 日期：2026-12-18
-- 基线：main 分支 `cc9150c`
+- 日期：2026-12-28
+- 基线：main 分支 + v1.1 管理员模块（本轮）
 - 运行环境：JDK 21、Maven 3.10、MySQL 8.0（本地 docker 3307）、Redis 7；CI 为 ubuntu-latest + MySQL 8 + Redis 7 service containers
 - 运行命令：`cd daily-ledger && mvn -B verify`
-- 结果：**Tests run: 71, Failures: 0, Errors: 0, Skipped: 0 → BUILD SUCCESS**；GitHub Actions 最近一次（run #5）也是 success
+- 结果：**Tests run: 83, Failures: 0, Errors: 0, Skipped: 0 → BUILD SUCCESS**；`mvn -B verify` → `All coverage checks have been met.`
 
-> 本文档当前记录 v1.0（71 个用例 / 95.4% 行覆盖）。v1.1 管理员模块测试计划见第 7 节，尚待实现。
+> 本文档当前记录 v1.1（83 个用例 / 96.0% 行覆盖）；v1.1 管理员模块测试见第 7 节。
 
 ## 1. 测试策略
 
@@ -27,7 +27,7 @@
 - 测试用户：900001 / 900002（越权）、910001（月报）、920001（预算）、940001（缓存）；不碰真实账号。
 - CI 每次都是全新的 MySQL + Redis service container。
 
-## 2. 测试用例清单（20 个类，71 个用例）
+## 2. 测试用例清单（22 个类，83 个用例）
 
 | 测试类 | 数 | 关注点 |
 |---|---:|---|
@@ -51,7 +51,9 @@
 | `LoginAttemptGuardTest` | 5 | 阈值 4 不拦 5 拦、Redis 挂则放行、仅第 1 次失败设 TTL、成功删 key、故障不抛 |
 | `AuthServiceUnitTest` | 1 | 查重后 INSERT 撞唯一键 → 409 而不是 500 |
 | `CategoryApiTest` | 1 | 系统分类 + 自己的分类，排序，别人的私有分类不出现 |
-| **合计** | **71** | |
+| `AdminApiTest` | 9 | 管理员权限矩阵、列表不泄密、禁用/启用 + 审计、不能禁自己/最后管理员、禁用用户登录 403、注册不能自封 ADMIN |
+| `AdminBootstrapTest` | 3 | ADMIN_EMAIL/ADMIN_PASSWORD 创建管理员；无变量不动；已有 USER 不自动提升 |
+| **合计** | **83** | |
 
 ## 3. 覆盖率（JaCoCo 0.8.11）
 
@@ -59,15 +61,15 @@
 
 | 指标 | Covered / Total | 覆盖率 |
 |---|---:|---:|
-| **Line（行）** | 411 / 431 | **95.4%** |
-| Method | 168 / 208 | 80.8% |
-| Instruction | 2171 / 3546 | 61.2% |
-| Branch | 67 / 376 | 17.8% |
+| **Line（行）** | 528 / 550 | **96.0%** |
+| Method | 207 / 250 | 82.8% |
+| Instruction | 2779 / 4458 | 62.3% |
+| Branch | 102 / 494 | 20.6% |
 
 - **门禁**：`jacoco-maven-plugin` 的 `check` 绑定 `verify`，规则 **BUNDLE LINE COVEREDRATIO ≥ 0.80**；低于 80% 时 `mvn verify` 失败（曾实际看到 "All coverage checks have been met."）。
 - 分支覆盖率很低主要因为 Lombok 生成的 `equals/hashCode`、record 的 generated 方法里有大量分支且没有被调用，不代表业务逻辑没测；不把 branch 当门禁。
-- 按包的行覆盖：`exception` 100%、`config` 100%、`vo` 100%、`controller` 98.4%、`service` 96.8%、`auth` 90.9%、`dto` 90.9%、`domain` 77.4%。
-- 主要未覆盖：`Budgets` 实体 7 行、`ExpenseService` 4 行、`ReportService` 3 行、`DailyLedgerApplication.main` 2 行、`SpaController` 1 行、`CurrentUser` 1、`UserView` 1、`DbUserDetailsService` 1。
+- 按包的行覆盖：`exception` 100%、`dto` 100%、`vo` 100%、`controller` 98.6%、`config` 97.0%、`service` 97.0%、`auth` 92.9%、`domain` 82.5%。
+- 主要未覆盖：`Budgets` 实体 7 行、`ExpenseService` 4 行、`ReportService` 3 行、`DailyLedgerApplication.main` 2 行、`AdminBootstrap` 2 行、`SpaController` 1 行、`AdminService` 1 行、`CurrentUser` 1、`DbUserDetailsService` 1。
 
 ## 4. PRD 验收标准 → 测试证据
 
@@ -82,7 +84,7 @@
 | 7 | 预算设置/修改后，剩余和百分比正确；未设置预算不报错 | `BudgetServiceTest`、`ReportServiceTest`、`BudgetReportApiTest` | ✅ 自动 |
 | 8 | 月报分类占比、每日趋势、环比、最大支出日与数据库聚合一致 | `ReportServiceTest`（手算数字断言） | ✅ 自动 |
 | 9 | 375px 宽度下无横向滚动，记一笔和看月报可完成 | Puppeteer 手工 E2E（首页 / 流水 / 月报 scrollWidth == 375） | 🟡 人工验证，脚本未入库 |
-| 10 | `mvn verify` 通过，GitHub Actions 绿色 | 本地 71 tests；GitHub Actions success | ✅ 自动 |
+| 10 | `mvn verify` 通过，GitHub Actions 绿色 | 本地 83 tests；GitHub Actions success | ✅ 自动 |
 | 11 | 线上地址可访问，手机可完成全流程 | — | ❌ 尚未部署（已和用户确认后置） |
 
 **统计**：7 条自动可证、2 条部分覆盖、1 条人工、1 条未做。
@@ -122,29 +124,34 @@
 - 没有并发/幂等场景测试：并发删除（`softDelete` 返回值被忽略）、重复提交记账。
 - 没有性能测试（JMeter）和容量数据。
 - 本地测试连开发库 3307，未引入 Testcontainers / 独立测试 schema。
-- 分支覆盖率 17.8%，未单独评估。
-- 管理员 / RBAC / 审计功能还没有实现（测试计划见第 7 节）。
+- 分支覆盖率 20.6%，未单独评估。
+- 管理员前端路由守卫（ADM-10）尚无自动化浏览器测试；登录/管理页面仍靠人工验收。
 
-## 7. 管理员模块测试计划（v1.1，待实现）
+## 7. 管理员模块测试（v1.1，已实现）
 
-> 现状：管理员模块还没有代码，以下用例**尚未实现**。实现后把这一节并入上面的用例清单，并**重新统计测试总数与覆盖率**（现在的 71 个 / 95.4% 是 v1.0 基线）。
+实现：`AdminApiTest`（9 个集成用例）与 `AdminBootstrapTest`（3 个单测）已计入第 2 节的 83 个用例；其中 `AdminApiTest` 用 MockMvc + spring-security-test 的 `user(LoginUser)` 直接模拟不同角色。
 
-| 编号 | 用例 | 期望 |
+| 编号 | 用例 | 结果 / 证据 |
 |---|---|---|
-| ADM-01 | 匿名 GET `/api/admin/overview` | 401 JSON `{"code":401,"message":"未登录"}` |
-| ADM-02 | 普通 USER 访问 `/api/admin/overview`、`/api/admin/users` | 403 JSON（`code:403`，不是 Spring 默认 Forbidden 文本） |
-| ADM-03 | ADMIN 访问 overview | 200；含用户数、启用水数、总金额等聚合字段 |
-| ADM-04 | ADMIN 查用户列表 | 有 email / displayName / role / enabled；响应里**没有** `passwordHash` |
-| ADM-05 | 注册时带上 `role: "ADMIN"`（JSON 未知字段） | 新用户仍是 USER；role 由服务端决定 |
-| ADM-06 | 管理员 PATCH 自己 `enabled:false` | 400，账号保持启用 |
-| ADM-07 | 管理员试图禁用最后一个可用的 ADMIN | 400，不能出现 0 个可用管理员 |
-| ADM-08 | 被禁用的用户再次登录 | 被拒绝（401/403），不能进入系统 |
-| ADM-09 | ADMIN 执行一次成功的启用/禁用 | `admin_audit_log` 新增一行：管理员 id、动作、目标用户、时间；不含密码 / Session |
-| ADM-10 | 匿名/USER 访问 `/admin` 页面 | 守卫生效回首页；直接访问不显示数据 |
-| ADM-11 | 管理员账号初始化 | 没有管理员时用配置创建；重复启动不重复创建、不覆盖已有密码；无明文密码入库 / 打日志 |
-| ADM-12 | 管理员接口的 401/403 统一响应 | 与 `ErrorResponse` 结构一致，前端能显示 `message` |
+| ADM-01 | 匿名 GET `/api/admin/overview` | 401 JSON `{"code":401,"message":"未登录"}` — `adminOverviewRequiresLoginAndAdminRole` ✅ |
+| ADM-02 | 普通 USER 访问 `/api/admin/overview` | 403 JSON `{"code":403,"message":"无权限访问"}` — 同上 ✅ |
+| ADM-03 | ADMIN 访问 overview | 200，userCount / enabledUserCount / expenseCount / totalExpense 都有 — 同上 ✅ |
+| ADM-04 | ADMIN 查用户列表 | 关键词只命中目标；含 role / enabled / createdAt；不存在 passwordHash — `adminUserListFiltersByKeywordAndNeverExposesPasswordHash` ✅ |
+| ADM-05 | 注册时带 `role:"ADMIN"` | 新用户仍是 USER，enabled=true — `registrationCannotSelfAssignAdminRole` ✅ |
+| ADM-06 | 管理员 PATCH 自己 `enabled:false` | 400「不能禁用自己」，DB 仍启用 — `adminCannotDisableSelf` ✅ |
+| ADM-07 | 管理员试图禁用最后一个启用中的 ADMIN | 400「不能禁用最后一个管理员」— `adminCannotDisableTheLastEnabledAdmin` ✅ |
+| ADM-08 | 被禁用用户再次登录 | 403「账号已被禁用」— `disabledUserCannotLogin` ✅ |
+| ADM-09 | 管理员禁用/启用用户 | 状态变化 + `admin_audit_log` 分别写 USER_DISABLE / USER_ENABLE，含 adminUserId、targetUserId — `adminCanDisableThenEnableUserAndAuditIsWritten` ✅ |
+| ADM-10 | 匿名/USER 访问 `/admin` 页面 | 路由守卫是前端逻辑，**尚未自动化**；`npm run build` 通过，待人工浏览器验收 |
+| ADM-11 | 管理员账号初始化 | 环境变量存在才创建；无变量不动；已有 USER 不自动提升 — `AdminBootstrapTest` 3 条 ✅ |
+| ADM-12 | 管理员接口的 401/403 统一响应 | `adminOverviewRequiresLoginAndAdminRole` 断言了 code/message ✅ |
 
-补充：`ADM-01~04` 是必测的「权限矩阵」；`ADM-06~08` 是「保护最后一个管理员 / 被禁用后不能登录」的边界；`ADM-09` 是审计证据。
+其他已加入的用例：
+- `adminUserListRejectsBadPaging`：page=0 → 400
+- `statusNeedsEnabledFieldAndUnknownUserIs404`：`{}` → 400 参数校验失败；不存在的用户 → 404「用户不存在」
+- `AdminBootstrapTest`：创建管理员时邮箱会去空格转小写、密码哈希、role=ADMIN、enabled=true
+
+**仍待人工验收**：管理员在浏览器看到「管理」入口 / 普通用户看不到、`/admin` 页面可以直接打开、禁用后当前已登录的旧 Session（最多 30 分钟自然过期）。这些都是 `AdminView.vue` + 路由守卫的 UI 层验证，后端权限已有自动断言。
 
 ## 8. 如何复现
 

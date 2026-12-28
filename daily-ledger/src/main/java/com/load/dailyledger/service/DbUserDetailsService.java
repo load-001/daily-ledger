@@ -30,6 +30,7 @@ public class DbUserDetailsService implements UserDetailsService {
             throw new UsernameNotFoundException("用户不存在: " + email);
         }
 
-        return new LoginUser(user.getId(), user.getEmail(), user.getDisplayName(), user.getPasswordHash());
+        return new LoginUser(user.getId(), user.getEmail(), user.getDisplayName(),
+            user.getPasswordHash(), user.getRole(), Boolean.TRUE.equals(user.getEnabled()));
     }
 }

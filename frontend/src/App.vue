@@ -48,6 +48,7 @@ async function logout() {
         <RouterLink to="/" class="masthead-link" :class="{ active: route.path === '/' }">今日要闻</RouterLink>
         <RouterLink to="/expenses" class="masthead-link" :class="{ active: route.path === '/expenses' }">账本流水</RouterLink>
         <RouterLink to="/reports" class="masthead-link" :class="{ active: route.path === '/reports' }">月末月报</RouterLink>
+        <RouterLink v-if="me?.role === 'ADMIN'" to="/admin" class="masthead-link" :class="{ active: route.path === '/admin' }">管理</RouterLink>
 
         <span class="masthead-account ms-auto">
           <span class="d-none d-md-inline me-2">{{ me?.email }}</span>

@@ -43,4 +43,8 @@ public class Users {
      */
     private Date updatedAt;
 
+    private String role;
+
+    private Boolean enabled;
+
 }

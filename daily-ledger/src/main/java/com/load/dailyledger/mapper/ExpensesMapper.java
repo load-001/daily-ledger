@@ -200,4 +200,10 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
     DailyAmount maxDayInRange(@Param("userId") Long userId,
                               @Param("start") LocalDate start,
                               @Param("endExclusive") LocalDate endExclusive);
+    // 管理员概览：全平台未删除流水的笔数 / 总金额（管理员接口专用）
+    @Select("SELECT COUNT(*) FROM expenses WHERE deleted_at IS NULL")
+    long countAll();
+
+    @Select("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE deleted_at IS NULL")
+    BigDecimal sumAllAmount();
 }

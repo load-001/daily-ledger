@@ -7,6 +7,7 @@ const router = createRouter({
     { path: '/', name: 'home', component: () => import('../views/HomeView.vue') },
     { path: '/expenses', name: 'expenses', component: () => import('../views/ExpensesView.vue') },
     { path: '/reports', name: 'reports', component: () => import('../views/ReportsView.vue') },
+    { path: '/admin', name: 'admin', component: () => import('../views/AdminView.vue'), meta: { requiresAdmin: true } },
   ],
 })
 
@@ -15,7 +16,12 @@ router.beforeEach(async (to) => {
   if (to.path === '/login') return true
   try {
     const res = await fetch('/api/auth/me', { credentials: 'include' })
-    return res.ok ? true : '/login'
+    if (!res.ok) return '/login'
+    if (to.meta.requiresAdmin) {
+      const me = await res.json()
+      if (me.role !== 'ADMIN') return '/'
+    }
+    return true
   } catch {
     return '/login'
   }

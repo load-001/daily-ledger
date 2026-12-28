@@ -160,7 +160,7 @@ MVP 固定 8 个系统分类：
 - 支出软删除：deleted_at 不为空即已删除
 - 预算唯一键：(user_id, budget_month)
 - 分类为系统数据，不随用户删除
-- v1.1 规划：`users` 增加 `role`（USER / ADMIN，默认 USER）与 `enabled`；管理员权限与审计见第 11 节
+- v1.1 已实现：`users` 增加 `role`（USER / ADMIN，默认 USER）与 `enabled`；管理员权限与审计见第 11 节
 
 ## 7. 非功能需求
 
@@ -232,9 +232,9 @@ MVP 完成需同时满足：
 - 未来日期：不允许
 - 删除：软删除，不提供恢复入口
 
-## 11. v1.1 管理员模块（规划中）
+## 11. v1.1 管理员模块（已实现）
 
-> 状态：2026-12-28 立项。**当前代码还没有管理员角色/接口/页面**，下面是 v1.1 的范围和验收口径；实现后回填测试与覆盖率。
+> 状态：2026-12-28 已实现。管理员角色、接口、`/admin` 页面和审计日志都已落地；测试与覆盖率见 [测试报告](test-report.md) 第 7 节。
 
 ### 11.1 角色与边界
 
@@ -259,14 +259,14 @@ MVP 完成需同时满足：
 | US-A2 | 作为管理员，我能搜索并查看用户列表 | 支持邮箱/显示名关键词、分页；每行有角色、启用状态、注册时间；不返回密码 hash |
 | US-A3 | 作为管理员，我能禁用/启用一个用户 | 普通用户不能调用；不能操作自己/最后一个管理员；操作有审计记录 |
 
-### 11.3 数据变更（V4 迁移，规划）
+### 11.3 数据变更（V4 迁移，已实现）
 
 - `users` 加 `role VARCHAR(16) NOT NULL DEFAULT 'USER'`、`enabled TINYINT(1) NOT NULL DEFAULT 1`
 - 新表 `admin_audit_log`：`id, admin_user_id, action, target_user_id, detail, created_at`
 - `LoginUser / UserView` 增加 `role`（以及登录判断用 `enabled`）
 - `LoginUser.getAuthorities()` 按角色返回 `ROLE_USER` / `ROLE_ADMIN`
 
-### 11.4 API（初版设计，最终以代码为准）
+### 11.4 API（已实现）
 
 | 方法 | 路径 | 权限 | 说明 |
 |---|---|---|---|

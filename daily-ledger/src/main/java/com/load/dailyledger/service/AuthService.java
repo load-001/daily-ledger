@@ -41,15 +41,16 @@ public class AuthService {
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(form.getPassword()));
         user.setDisplayName(resolveDisplayName(form.getDisplayName(), email));
+        user.setRole("USER");
+        user.setEnabled(true);
 
-        // 4. 唯一索引兜底（并发时查重会漏）
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "邮箱已注册");
         }
 
-        return new UserView(user.getId(), user.getEmail(), user.getDisplayName());
+        return UserView.of(user);
     }
 
     //根据邮箱解析显示名
