@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html",
                     "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 // 前端 SPA 页面与静态资源匿名可拿（页面自己用 /api/auth/me 判断登录）
-                .requestMatchers("/", "/login", "/expenses", "/reports", "/admin",
+                .requestMatchers("/", "/login", "/expenses", "/reports", "/feedback", "/admin",
                     "/index.html", "/assets/**", "/favicon.ico", "/favicon.svg", "/icons.svg").permitAll()
                 // 管理员接口必须先在这里拦住；不能只靠前端隐藏入口
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -56,14 +56,17 @@ public class SecurityConfig {
             //退出登录
             .logout(logout -> logout
                 .logoutUrl("/api/auth/logout")
-                .logoutSuccessHandler((req, res, auth) -> res.setStatus(HttpServletResponse.SC_NO_CONTENT))
+                .logoutSuccessHandler((req, res, auth)
+                    -> res.setStatus(HttpServletResponse.SC_NO_CONTENT))
                 .deleteCookies("SESSION")
                 .invalidateHttpSession(true))
 
             // 未登录 401 JSON；已登录但权限不够 403 JSON（不要落成 Spring 默认 Forbidden 文本）
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((req, res, ex) -> writeJson(res, 401, "未登录"))
-                .accessDeniedHandler((req, res, ex) -> writeJson(res, 403, "无权限访问")));
+                .authenticationEntryPoint((req, res, ex)
+                    -> writeJson(res, 401, "未登录"))
+                .accessDeniedHandler((req, res, ex)
+                    -> writeJson(res, 403, "无权限访问")));
         return http.build();
     }
 

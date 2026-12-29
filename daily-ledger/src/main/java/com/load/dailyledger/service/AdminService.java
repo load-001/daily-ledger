@@ -3,11 +3,15 @@ package com.load.dailyledger.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.load.dailyledger.domain.AdminAuditLog;
+import com.load.dailyledger.domain.UserFeedback;
 import com.load.dailyledger.domain.Users;
 import com.load.dailyledger.mapper.AdminAuditLogMapper;
 import com.load.dailyledger.mapper.ExpensesMapper;
+import com.load.dailyledger.mapper.UserFeedbackMapper;
 import com.load.dailyledger.mapper.UserMapper;
 import com.load.dailyledger.vo.AdminOverview;
+import com.load.dailyledger.vo.AdminAuditLogView;
+import com.load.dailyledger.vo.HourlyActivity;
 import com.load.dailyledger.vo.AdminUserView;
 import com.load.dailyledger.vo.PageResult;
 import org.springframework.http.HttpStatus;
@@ -15,7 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 // 管理员业务：平台概览、用户列表、启用/禁用；全部只提供聚合或公共元数据，不暴露别人的流水
@@ -25,22 +29,38 @@ public class AdminService {
     private final UserMapper userMapper;
     private final ExpensesMapper expensesMapper;
     private final AdminAuditLogMapper adminAuditLogMapper;
+    private final UserFeedbackMapper userFeedbackMapper;
 
     public AdminService(UserMapper userMapper, ExpensesMapper expensesMapper,
-                        AdminAuditLogMapper adminAuditLogMapper) {
+                        AdminAuditLogMapper adminAuditLogMapper,
+                        UserFeedbackMapper userFeedbackMapper) {
         this.userMapper = userMapper;
         this.expensesMapper = expensesMapper;
         this.adminAuditLogMapper = adminAuditLogMapper;
+        this.userFeedbackMapper = userFeedbackMapper;
     }
 
     public AdminOverview overview() {
         long userCount = orZero(userMapper.selectCount(new LambdaQueryWrapper<>()));
         long enabledUserCount = orZero(userMapper.selectCount(
             new LambdaQueryWrapper<Users>().eq(Users::getEnabled, true)));
-        long expenseCount = expensesMapper.countAll();
-        BigDecimal totalExpense = expensesMapper.sumAllAmount();
-        return new AdminOverview(userCount, enabledUserCount, expenseCount,
-            totalExpense == null ? BigDecimal.ZERO : totalExpense);
+        long feedbackCount = orZero(userFeedbackMapper.selectCount(new LambdaQueryWrapper<>()));
+        long pendingFeedbackCount = orZero(userFeedbackMapper.selectCount(
+            new LambdaQueryWrapper<UserFeedback>().eq(UserFeedback::getStatus, "NEW")));
+
+        // 24 个桶补齐为 0，前端直接画 0~23 时的柱状图
+        long[] byHour = new long[24];
+        for (HourlyActivity row : expensesMapper.countByCreatedHour()) {
+            if (row.hour() >= 0 && row.hour() < 24) {
+                byHour[row.hour()] = row.count();
+            }
+        }
+        List<HourlyActivity> activityByHour = new ArrayList<>(24);
+        for (int h = 0; h < 24; h++) {
+            activityByHour.add(new HourlyActivity(h, byHour[h]));
+        }
+        return new AdminOverview(userCount, enabledUserCount, feedbackCount,
+            pendingFeedbackCount, activityByHour);
     }
 
     public PageResult<AdminUserView> listUsers(String keyword, int page, int size) {
@@ -60,6 +80,21 @@ public class AdminService {
         List<AdminUserView> records = userMapper.selectList(query).stream()
             .map(AdminUserView::of)
             .toList();
+        return PageResult.of(records, total, page, size);
+    }
+
+    public PageResult<AdminAuditLogView> listAuditLogs(int page, int size) {
+        if (page < 1 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "page 必须 >= 1，size 必须在 1~100");
+        }
+        long total = orZero(adminAuditLogMapper.selectCount(new LambdaQueryWrapper<>()));
+        List<AdminAuditLogView> records = adminAuditLogMapper.selectList(
+                new LambdaQueryWrapper<AdminAuditLog>()
+                    .orderByDesc(AdminAuditLog::getCreatedAt)
+                    .orderByDesc(AdminAuditLog::getId)
+                    .last("LIMIT " + size + " OFFSET " + ((long) (page - 1) * size)))
+            .stream().map(AdminAuditLogView::of).toList();
         return PageResult.of(records, total, page, size);
     }
 

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.load.dailyledger.vo.CategoryTotal;
 import com.load.dailyledger.vo.DailyAmount;
 import com.load.dailyledger.vo.ExpenseView;
+import com.load.dailyledger.vo.HourlyActivity;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -149,6 +150,10 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
                           @Param("start") LocalDate start,
                           @Param("endExclusive") LocalDate endExclusive);
 
+    // 管理员概览：全部用户按 created_at 的小时（0~23）统计记账笔数，只出时段、不出金额
+    @Select("SELECT HOUR(created_at) AS hour, COUNT(*) AS count FROM expenses WHERE deleted_at IS NULL GROUP BY HOUR(created_at) ORDER BY hour")
+    List<HourlyActivity> countByCreatedHour();
+
     // 某个区间内按分类汇总，金额降序；复用 CategoryTotal（分类名、图标、金额、笔数）
     @Select("""
             SELECT e.category_id  AS categoryId,
@@ -200,10 +205,4 @@ public interface ExpensesMapper extends BaseMapper<Expenses> {
     DailyAmount maxDayInRange(@Param("userId") Long userId,
                               @Param("start") LocalDate start,
                               @Param("endExclusive") LocalDate endExclusive);
-    // 管理员概览：全平台未删除流水的笔数 / 总金额（管理员接口专用）
-    @Select("SELECT COUNT(*) FROM expenses WHERE deleted_at IS NULL")
-    long countAll();
-
-    @Select("SELECT COALESCE(SUM(amount), 0) FROM expenses WHERE deleted_at IS NULL")
-    BigDecimal sumAllAmount();
 }

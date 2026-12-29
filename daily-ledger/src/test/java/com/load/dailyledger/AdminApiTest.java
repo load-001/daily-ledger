@@ -81,8 +81,12 @@ class AdminApiTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.userCount").isNumber())
             .andExpect(jsonPath("$.enabledUserCount").isNumber())
-            .andExpect(jsonPath("$.expenseCount").isNumber())
-            .andExpect(jsonPath("$.totalExpense").exists());
+            .andExpect(jsonPath("$.feedbackCount").isNumber())
+            .andExpect(jsonPath("$.pendingFeedbackCount").isNumber())
+            .andExpect(jsonPath("$.activityByHour.length()").value(24))
+            .andExpect(jsonPath("$.activityByHour[0].hour").value(0))
+            .andExpect(jsonPath("$.expenseCount").doesNotExist())
+            .andExpect(jsonPath("$.totalExpense").doesNotExist());
     }
 
     @Test
@@ -215,4 +219,29 @@ class AdminApiTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.message").value("用户不存在"));
     }
+
+    @Test
+    void auditLogsListIsAdminOnlyAndIncludesNewRows() throws Exception {
+        Users admin = newUser("ADMIN", true);
+        Users target = newUser("USER", true);
+
+        mvc.perform(get("/api/admin/audit-logs"))
+            .andExpect(status().isUnauthorized());
+
+        mvc.perform(get("/api/admin/audit-logs").with(user(principal(target))))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/admin/users/" + target.getId() + "/status")
+                .with(user(principal(admin))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(statusBody(false)))
+            .andExpect(status().isOk());
+
+        mvc.perform(get("/api/admin/audit-logs").with(user(principal(admin))).param("size", "100"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.records[0].action").value("USER_DISABLE"))
+            .andExpect(jsonPath("$.records[0].adminUserId").value(admin.getId()))
+            .andExpect(jsonPath("$.records[0].targetUserId").value(target.getId()))
+            .andExpect(jsonPath("$.records[0].createdAt").exists());
+    }
+
 }

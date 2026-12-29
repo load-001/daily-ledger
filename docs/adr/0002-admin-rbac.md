@@ -36,7 +36,7 @@ v1.0 是「个人每日记账」：所有用户权限相同，数据以 `user_id
   `LoginUser` / `UserView` 增加 `role`；前端 `/api/auth/me` 的返回里带上 role。
 - `LoginUser.getAuthorities()` 已按角色返回 `ROLE_USER` / `ROLE_ADMIN`。
 - 已新增 `AdminController` / `AdminService` / `AdminUserView` / `AdminAuditLogMapper` / `AdminBootstrap`、前端 `/admin` 页面与守卫。
-- 已新增权限矩阵、边界、审计等测试：`AdminApiTest` 9 条 + `AdminBootstrapTest` 3 条，测试总数 83，行覆盖率 96.0%。
+- 已新增权限矩阵、边界、审计等测试：`AdminApiTest` 10 条 + `AdminBootstrapTest` 3 条，测试总数 91，行覆盖率 96.2%。
 - 已新增管理员初始化环境变量（`ADMIN_EMAIL` / `ADMIN_PASSWORD`）；多一个需要运维管理的 secret。
 
 ## 被否决的方案

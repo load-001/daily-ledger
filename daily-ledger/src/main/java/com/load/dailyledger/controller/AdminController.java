@@ -4,6 +4,7 @@ import com.load.dailyledger.auth.CurrentUser;
 import com.load.dailyledger.auth.LoginUser;
 import com.load.dailyledger.dto.UserStatusRequest;
 import com.load.dailyledger.service.AdminService;
+import com.load.dailyledger.vo.AdminAuditLogView;
 import com.load.dailyledger.vo.AdminOverview;
 import com.load.dailyledger.vo.AdminUserView;
 import com.load.dailyledger.vo.PageResult;
@@ -37,6 +38,13 @@ public class AdminController {
                                            @RequestParam(defaultValue = "1") int page,
                                            @RequestParam(defaultValue = "20") int size) {
         return adminService.listUsers(keyword, page, size);
+    }
+
+    @Operation(summary = "审计日志")
+    @GetMapping("/audit-logs")
+    public PageResult<AdminAuditLogView> auditLogs(@RequestParam(defaultValue = "1") int page,
+                                                    @RequestParam(defaultValue = "20") int size) {
+        return adminService.listAuditLogs(page, size);
     }
 
     @Operation(summary = "启用/禁用用户")

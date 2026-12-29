@@ -1,11 +1,12 @@
 package com.load.dailyledger.vo;
 
-import java.math.BigDecimal;
+import java.util.List;
 
-// 平台级只读概览（管理员），这里只有聚合数字，不含任何用户的流水明细
+// 平台级只读概览（管理员）：只含用户/反馈计数 + 时段分布，不含金额或流水明细
 public record AdminOverview(
     long userCount,
     long enabledUserCount,
-    long expenseCount,
-    BigDecimal totalExpense) {
+    long feedbackCount,
+    long pendingFeedbackCount,
+    List<HourlyActivity> activityByHour) {
 }

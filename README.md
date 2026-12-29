@@ -31,8 +31,9 @@
 - **预算**：每个用户每月一条，可设置 / 修改 / 查询；剩余为负显示「已超支」
 - **月报**：总支出、分类占比、每日趋势、预算使用率、环比、日均、最大支出日
 - **分类**：8 个系统分类（餐饮 / 交通 / 购物 / 居住 / 娱乐 / 医疗 / 学习 / 其他），接口也会返回当前用户的分类
-- **管理台（v1.1）**：USER / ADMIN 角色；管理员看平台概览、搜索用户、启用/禁用；不能禁自己或最后一个 ADMIN；操作写 `admin_audit_log`；`/api/admin/**` 服务端 `hasRole("ADMIN")`，普通用户 403
-- **页面**：登录、首页、流水、月报、管理台 5 个响应式页面（375px 无横向滚动），图表用 Chart.js
+- **用户反馈（v1.2）**：登录用户可提交 `BUG / SUGGESTION / OTHER`；管理员可看分页列表、标记 READ / RESOLVED（审计 `FEEDBACK_HANDLE`）
+- **管理台（v1.1）**：USER / ADMIN 角色；管理员看用户/反馈计数与每日使用时段图（**不显示金额**），搜索用户、启用/禁用、处理反馈；不能禁自己或最后一个 ADMIN；操作写 `admin_audit_log`；`/api/admin/**` 服务端 `hasRole("ADMIN")`，普通用户 403
+- **页面**：登录、首页、流水、月报、反馈、管理台 6 个响应式页面（375px 无横向滚动），图表用 Chart.js
 - **Swagger UI**：springdoc 自动生成 OpenAPI 文档（默认关闭，本地通过环境变量打开）
 
 ## 技术栈
@@ -143,8 +144,8 @@ mvn -B verify
 
 需要本地 MySQL / Redis 已启动（就是上一步的 docker compose 容器）。这条命令会跑完整测试、生成 JaCoCo 报告并执行覆盖率门禁：
 
-- **83 个测试，22 个测试类**
-- 行覆盖率 **96.0%**（528 / 550），JaCoCo 门禁 **LINE ≥ 80%**
+- **91 个测试，23 个测试类**
+- 行覆盖率 **96.2%**（632 / 657），JaCoCo 门禁 **LINE ≥ 80%**
 - 报告：`target/site/jacoco/index.html`
 
 | 测试内容 | 举例 |
@@ -157,6 +158,7 @@ mvn -B verify
 | 缓存 | 命中、写后失效、跨日期的两个 key、改预算后月报失效 |
 | Redis 故障 | Mockito 模拟失败 → 读返回空、写/删不抛异常 |
 | 管理员 / RBAC | 匿名 401、普通用户 403、ADMIN 200；列表不泄露 passwordHash；不能禁自己 / 最后一个 ADMIN；禁用后不能登录；审计记录 |
+| 用户反馈 | 提交 201、默认 type、空内容 400、管理员筛选、READ→RESOLVED、审计 |
 
 GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8 + Redis 7 服务容器，先 `npm ci && npm run build` 构建前端，再 `mvn -B verify`。
 
@@ -178,9 +180,13 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 | PUT | `/api/budgets/{month}` | 设置月度预算（重复设置覆盖） |
 | GET | `/api/budgets/{month}` | 查询月度预算 |
 | GET | `/api/reports/monthly?month=` | 月度报告 |
-| GET | `/api/admin/overview` | 管理员平台概览（仅 ADMIN） |
+| POST | `/api/feedback` | 登录用户提交反馈（BUG / SUGGESTION / OTHER） |
+| GET | `/api/admin/overview` | 管理员概览：用户/反馈计数 + 24 小时使用时段分布（不含金额，仅 ADMIN） |
 | GET | `/api/admin/users?keyword=&page=&size=` | 管理员用户列表 / 搜索（仅 ADMIN） |
 | PATCH | `/api/admin/users/{id}/status` | 启用 / 禁用用户（仅 ADMIN） |
+| GET | `/api/admin/feedback?status=&page=&size=` | 管理员反馈列表（仅 ADMIN） |
+| PATCH | `/api/admin/feedback/{id}` | 反馈标为 READ / RESOLVED（仅 ADMIN） |
+| GET | `/api/admin/audit-logs?page=&size=` | 管理员操作审计日志（仅 ADMIN） |
 
 除认证接口和静态资源外都需要登录；管理员接口 `/api/admin/**` 还要求 `ROLE_ADMIN`；写请求需要 CSRF token（`X-XSRF-TOKEN` 头）。
 
@@ -194,7 +200,7 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 │  ├─ src/main/resources/
 │  │  ├─ application.yaml
 │  │  └─ db/migration/              # Flyway V1 ~ V4
-│  └─ src/test/java/...             # 22 个测试类
+│  └─ src/test/java/...             # 23 个测试类
 ├─ frontend/                        # Vue 3 + Vite 前端
 │  └─ src/{api,components,router,utils,views}
 ├─ docs/                            # PRD / ADR / 线框图 / 截图
@@ -220,9 +226,9 @@ GitHub Actions（`.github/workflows/ci.yml`）在每次 push / PR 时起 MySQL 8
 - 测试直接连本地开发库（mysql 3307）；CI 用独立 service container。还没有用 Testcontainers 做本地测试环境隔离。
 - 没有做 JMeter 压测；性能相关只有索引设计与 EXPLAIN 分析。
 - 量级定位是个人使用；没有人人高并发 / 多实例的部署。
-- 分支覆盖率偏低（20.6%）主要受 Lombok 生成的 equals/hashCode 影响，覆盖门禁只看行覆盖率。
+- 分支覆盖率偏低（22.2%）主要受 Lombok 生成的 equals/hashCode 影响，覆盖门禁只看行覆盖率。
 - **v1.1 管理员模块（已实现）**：ADMIN 角色、用户列表 / 启用禁用、审计日志；详见 [PRD 第 11 节](docs/prd.md) 与 [ADR-0002](docs/adr/0002-admin-rbac.md)。
-- 管理员前端路由守卫（ADM-10）还没有自动化浏览器验收；已有后端权限测试与 `npm run build` 通过。
+- 管理员前端路由守卫（ADM-10）已做一次性 Puppeteer 浏览器验收，但没有入库存成自动化 E2E；已有后端权限测试与 `npm run build` 通过。
 
 ## License
 

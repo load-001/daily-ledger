@@ -4,7 +4,7 @@
 
 ## 1. 总览
 
-Daily Ledger 是**一个 Spring Boot 单体应用 + 一个 Vue 3 SPA**。后端提供 JSON API、Session 认证和业务规则，前端是 5 个页面（登录、首页、流水、月报、管理台）。
+Daily Ledger 是**一个 Spring Boot 单体应用 + 一个 Vue 3 SPA**。后端提供 JSON API、Session 认证和业务规则，前端是 6 个页面（登录、首页、流水、月报、反馈、管理台）。
 
 ```
 浏览器
@@ -135,7 +135,7 @@ erDiagram
 
 ## 7. 构建与交付
 
-- 后端测试：`cd daily-ledger && mvn -B verify` → 83 个测试 + JaCoCo report + LINE ≥ 80% gate（当前 96.0%）。
+- 后端测试：`cd daily-ledger && mvn -B verify` → 91 个测试 + JaCoCo report + LINE ≥ 80% gate（当前 96.2%）。
 - 前端：`cd frontend && npm install && npm run dev`（开发，5173 代理 8080）；`npm run build` 产出 `frontend/dist`。
 - 打包：`maven-resources-plugin` 在 `process-resources` 把 `frontend/dist` 复制到 `target/classes/static` → `spring-boot:repackage` 打出 fat jar → `java -jar` 单端口 8080。
 - CI（`.github/workflows/ci.yml`）：GitHub 托管 Ubuntu runner，MySQL 8 + Redis 7 service containers（通过 `DB_* / REDIS_*` 环境变量覆盖 `application.yaml` 的本地默认），先 Node 22 上 `npm ci && npm run build`，再 `mvn -B verify`。
@@ -162,7 +162,7 @@ erDiagram
 
 ### 8.2 管理边界（最小权限）
 
-- ADMIN 只能：看平台只读概览、按关键词查用户列表、启用/禁用用户。
+- ADMIN 只能：看用户/反馈计数与 24 小时使用时段分布（**不含金额**）、按关键词查用户列表、启用/禁用用户、处理用户反馈。
 - **默认不能读普通用户的流水明细**；管理员接口返回的是聚合数据 + 用户元数据，不复用 `Users` 实体（避免带出 `passwordHash`）。
 - 不能禁用自己；不能禁用最后一个 ADMIN（抛 400）。
 - 被禁用的用户不能再次登录（`isEnabled()` 为 false）；已有 Session 最长 30 分钟自然过期。「立即踢下线」要读写 Spring Session 的 principal index，列为后续增强。
@@ -172,9 +172,10 @@ erDiagram
 
 | 方法 | 路径 | 权限 | 内容 |
 |---|---|---|---|
-| GET | `/api/admin/overview` | ADMIN | 平台用户数、启用用户数、总流水笔数、总金额等聚合数据 |
+| GET | `/api/admin/overview` | ADMIN | 用户数、启用用户数、反馈数、待处理反馈数；`activityByHour[24]` 使用时段（按 `expenses.created_at` 小时聚合）；**不返回金额或流水明细** |
 | GET | `/api/admin/users?keyword=&page=&size=` | ADMIN | 用户列表（分页、关键词），返回 `AdminUserView`，不含 passwordHash |
 | PATCH | `/api/admin/users/{id}/status` | ADMIN | 请求体 `{ "enabled": true/false }`，启用/禁用；校验「不能操作自己 / 最后一个管理员」 |
+| GET | `/api/admin/audit-logs?page=&size=` | ADMIN | 管理员操作审计日志（v1.2，只读） |
 
 实际新增 `AdminController`、`AdminService`、`AdminAuditLogMapper`、`AdminAuditLog`、`AdminUserView`、`AdminOverview`、`UserStatusRequest`、`AdminBootstrap`；用户列表分页复用 `PageResult`。
 
@@ -182,7 +183,8 @@ erDiagram
 
 - `/api/auth/me` 的 `UserView` 增加 `role` —— `App.vue` 的 `me` 才能判断是否显示「管理」入口。
 - 新增 `/admin` 路由（懒加载），`meta.requiresAdmin`；路由守卫在 `me.role !== 'ADMIN'` 时回首页，不能只判断「登录了没」。
-- 页面：概览统计卡、用户搜索框、分页表格、启用/禁用按钮；遇到 403 显示明确提示，不能卡死。
+- 登录响应带 `role`：`ADMIN` 登录后直接跳 `/admin`；ADMIN 访问 `/`、`/feedback` 等用户页面也被守卫送回 `/admin`；管理台顶栏不再有「返回前台」。
+- 页面：四个栏目（概览、用户管理、用户反馈、审计日志）；遇到 403 显示明确提示，不能卡死。
 
 ### 8.5 初始化管理员
 
@@ -192,7 +194,7 @@ erDiagram
 
 ### 8.6 测试
 
-权限相关测试（匿名 401 / USER 403 / ADMIN 200、列表不泄露 passwordHash、不能禁用自己或最后一个 ADMIN、审计有记录、被禁用用户登录失败）已实现：`AdminApiTest` 9 条 + `AdminBootstrapTest` 3 条，见 [测试报告第 7 节](test-report.md)。
+权限相关测试（匿名 401 / USER 403 / ADMIN 200、列表不泄露 passwordHash、不能禁用自己或最后一个 ADMIN、审计有记录、被禁用用户登录失败）已实现：`AdminApiTest` 10 条 + `AdminBootstrapTest` 3 条 + `FeedbackApiTest` 7 条，见 [测试报告第 7 节](test-report.md)。
 
 ## 9. 已知债务 / 边界
 
@@ -200,7 +202,7 @@ erDiagram
 2. `remove` 里 `softDelete` 的返回值被忽略：并发重复删除时第二次可能也返回 204（顺序重复删会 404）。
 3. 没有物理外键，可能产生孤儿行；当前由业务查询保证一致。
 4. 测试直接把本地开发库（3307）当测试库；CI 用独立容器。还没上 Testcontainers。
-5. 分支覆盖率只有 20.6%（Lombok 生成 equals/hashCode 等造成）；只以 96.0% 行覆盖率作门禁。
+5. 分支覆盖率只有 22.2%（Lombok 生成 equals/hashCode 等造成）；只以 96.2% 行覆盖率作门禁。
 6. 还没有前端自动化测试（做过 Puppeteer 手工端到端验证，脚本没入仓库）；没有 JMeter 压测数据。
 7. PRD 有少量口径与实现不一致（密码最大长度、预算是否允许 0）；待统一。
 8. 生产配置（Dockerfile、`application-prod.yml`、关闭 SQL 日志 / Swagger / actuator 详情、forward-headers、cookie Secure）已准备；线上部署尚未确认成功。

@@ -4,9 +4,9 @@
 - 基线：main 分支 + v1.1 管理员模块（本轮）
 - 运行环境：JDK 21、Maven 3.10、MySQL 8.0（本地 docker 3307）、Redis 7；CI 为 ubuntu-latest + MySQL 8 + Redis 7 service containers
 - 运行命令：`cd daily-ledger && mvn -B verify`
-- 结果：**Tests run: 83, Failures: 0, Errors: 0, Skipped: 0 → BUILD SUCCESS**；`mvn -B verify` → `All coverage checks have been met.`
+- 结果：**Tests run: 91, Failures: 0, Errors: 0, Skipped: 0 → BUILD SUCCESS**；`mvn -B verify` → `All coverage checks have been met.`
 
-> 本文档当前记录 v1.1（83 个用例 / 96.0% 行覆盖）；v1.1 管理员模块测试见第 7 节。
+> 本文档当前记录 v1.2（91 个用例 / 96.2% 行覆盖）；v1.1 管理员模块测试见第 7 节，v1.2 用户反馈测试见第 7.1 节。
 
 ## 1. 测试策略
 
@@ -27,7 +27,7 @@
 - 测试用户：900001 / 900002（越权）、910001（月报）、920001（预算）、940001（缓存）；不碰真实账号。
 - CI 每次都是全新的 MySQL + Redis service container。
 
-## 2. 测试用例清单（22 个类，83 个用例）
+## 2. 测试用例清单（23 个类，91 个用例）
 
 | 测试类 | 数 | 关注点 |
 |---|---:|---|
@@ -51,9 +51,10 @@
 | `LoginAttemptGuardTest` | 5 | 阈值 4 不拦 5 拦、Redis 挂则放行、仅第 1 次失败设 TTL、成功删 key、故障不抛 |
 | `AuthServiceUnitTest` | 1 | 查重后 INSERT 撞唯一键 → 409 而不是 500 |
 | `CategoryApiTest` | 1 | 系统分类 + 自己的分类，排序，别人的私有分类不出现 |
-| `AdminApiTest` | 9 | 管理员权限矩阵、列表不泄密、禁用/启用 + 审计、不能禁自己/最后管理员、禁用用户登录 403、注册不能自封 ADMIN |
+| `AdminApiTest` | 10 | 管理员权限矩阵、列表不泄密、禁用/启用 + 审计、不能禁自己/最后管理员、禁用用户登录 403、注册不能自封 ADMIN |
 | `AdminBootstrapTest` | 3 | ADMIN_EMAIL/ADMIN_PASSWORD 创建管理员；无变量不动；已有 USER 不自动提升 |
-| **合计** | **83** | |
+| `FeedbackApiTest` | 7 | 反馈提交、默认 type、空内容 400、权限、管理员筛选、READ→RESOLVED、审计、非法状态 |
+| **合计** | **91** | |
 
 ## 3. 覆盖率（JaCoCo 0.8.11）
 
@@ -61,15 +62,15 @@
 
 | 指标 | Covered / Total | 覆盖率 |
 |---|---:|---:|
-| **Line（行）** | 528 / 550 | **96.0%** |
-| Method | 207 / 250 | 82.8% |
-| Instruction | 2779 / 4458 | 62.3% |
-| Branch | 102 / 494 | 20.6% |
+| **Line（行）** | 632 / 657 | **96.2%** |
+| Method | 246 / 293 | 84.0% |
+| Instruction | 3395 / 5463 | 62.1% |
+| Branch | 141 / 634 | 22.2% |
 
 - **门禁**：`jacoco-maven-plugin` 的 `check` 绑定 `verify`，规则 **BUNDLE LINE COVEREDRATIO ≥ 0.80**；低于 80% 时 `mvn verify` 失败（曾实际看到 "All coverage checks have been met."）。
 - 分支覆盖率很低主要因为 Lombok 生成的 `equals/hashCode`、record 的 generated 方法里有大量分支且没有被调用，不代表业务逻辑没测；不把 branch 当门禁。
-- 按包的行覆盖：`exception` 100%、`dto` 100%、`vo` 100%、`controller` 98.6%、`config` 97.0%、`service` 97.0%、`auth` 92.9%、`domain` 82.5%。
-- 主要未覆盖：`Budgets` 实体 7 行、`ExpenseService` 4 行、`ReportService` 3 行、`DailyLedgerApplication.main` 2 行、`AdminBootstrap` 2 行、`SpaController` 1 行、`AdminService` 1 行、`CurrentUser` 1、`DbUserDetailsService` 1。
+- 按包的行覆盖：`exception` 100%、`dto` 100%、`vo` 100%、`controller` 98.8%、`config` 97.1%、`service` 96.8%、`auth` 92.9%、`domain` 86.3%。
+- 主要未覆盖：`Budgets` 实体 7 行、`ExpenseService` 4 行、`ReportService` 3 行、`FeedbackService` 2 行、`DailyLedgerApplication.main` 2 行、`AdminBootstrap` 2 行、`SpaController` 1 行、`AdminService` 1 行、`CurrentUser` 1、`DbUserDetailsService` 1。
 
 ## 4. PRD 验收标准 → 测试证据
 
@@ -84,7 +85,7 @@
 | 7 | 预算设置/修改后，剩余和百分比正确；未设置预算不报错 | `BudgetServiceTest`、`ReportServiceTest`、`BudgetReportApiTest` | ✅ 自动 |
 | 8 | 月报分类占比、每日趋势、环比、最大支出日与数据库聚合一致 | `ReportServiceTest`（手算数字断言） | ✅ 自动 |
 | 9 | 375px 宽度下无横向滚动，记一笔和看月报可完成 | Puppeteer 手工 E2E（首页 / 流水 / 月报 scrollWidth == 375） | 🟡 人工验证，脚本未入库 |
-| 10 | `mvn verify` 通过，GitHub Actions 绿色 | 本地 83 tests；GitHub Actions success | ✅ 自动 |
+| 10 | `mvn verify` 通过，GitHub Actions 绿色 | 本地 91 tests；GitHub Actions success | ✅ 自动 |
 | 11 | 线上地址可访问，手机可完成全流程 | — | ❌ 尚未部署（已和用户确认后置） |
 
 **统计**：7 条自动可证、2 条部分覆盖、1 条人工、1 条未做。
@@ -124,25 +125,25 @@
 - 没有并发/幂等场景测试：并发删除（`softDelete` 返回值被忽略）、重复提交记账。
 - 没有性能测试（JMeter）和容量数据。
 - 本地测试连开发库 3307，未引入 Testcontainers / 独立测试 schema。
-- 分支覆盖率 20.6%，未单独评估。
-- 管理员前端路由守卫（ADM-10）尚无自动化浏览器测试；登录/管理页面仍靠人工验收。
+- 分支覆盖率 22.2%，未单独评估。
+- 管理员前端路由守卫（ADM-10）尚无持久化自动化测试；已做一次性 Puppeteer 浏览器验收（未入库）。
 
 ## 7. 管理员模块测试（v1.1，已实现）
 
-实现：`AdminApiTest`（9 个集成用例）与 `AdminBootstrapTest`（3 个单测）已计入第 2 节的 83 个用例；其中 `AdminApiTest` 用 MockMvc + spring-security-test 的 `user(LoginUser)` 直接模拟不同角色。
+实现：`AdminApiTest`（10 个集成用例）与 `AdminBootstrapTest`（3 个单测）已计入第 2 节的 91 个用例；其中 `AdminApiTest` 用 MockMvc + spring-security-test 的 `user(LoginUser)` 直接模拟不同角色。
 
 | 编号 | 用例 | 结果 / 证据 |
 |---|---|---|
 | ADM-01 | 匿名 GET `/api/admin/overview` | 401 JSON `{"code":401,"message":"未登录"}` — `adminOverviewRequiresLoginAndAdminRole` ✅ |
 | ADM-02 | 普通 USER 访问 `/api/admin/overview` | 403 JSON `{"code":403,"message":"无权限访问"}` — 同上 ✅ |
-| ADM-03 | ADMIN 访问 overview | 200，userCount / enabledUserCount / expenseCount / totalExpense 都有 — 同上 ✅ |
+| ADM-03 | ADMIN 访问 overview | 200，userCount / enabledUserCount / feedbackCount / pendingFeedbackCount / activityByHour(24) 都有；expenseCount、totalExpense 不再存在 — 同上 ✅ |
 | ADM-04 | ADMIN 查用户列表 | 关键词只命中目标；含 role / enabled / createdAt；不存在 passwordHash — `adminUserListFiltersByKeywordAndNeverExposesPasswordHash` ✅ |
 | ADM-05 | 注册时带 `role:"ADMIN"` | 新用户仍是 USER，enabled=true — `registrationCannotSelfAssignAdminRole` ✅ |
 | ADM-06 | 管理员 PATCH 自己 `enabled:false` | 400「不能禁用自己」，DB 仍启用 — `adminCannotDisableSelf` ✅ |
 | ADM-07 | 管理员试图禁用最后一个启用中的 ADMIN | 400「不能禁用最后一个管理员」— `adminCannotDisableTheLastEnabledAdmin` ✅ |
 | ADM-08 | 被禁用用户再次登录 | 403「账号已被禁用」— `disabledUserCannotLogin` ✅ |
 | ADM-09 | 管理员禁用/启用用户 | 状态变化 + `admin_audit_log` 分别写 USER_DISABLE / USER_ENABLE，含 adminUserId、targetUserId — `adminCanDisableThenEnableUserAndAuditIsWritten` ✅ |
-| ADM-10 | 匿名/USER 访问 `/admin` 页面 | 路由守卫是前端逻辑，**尚未自动化**；`npm run build` 通过，待人工浏览器验收 |
+| ADM-10 | 管理员登录后的入口与 `/admin` 路由守卫 | 一次性 Puppeteer 验收（未入库）：ADMIN 登录后直接到 `/admin`（独立顶栏，无用户报头）；ADMIN 访问 `/` 或 `/feedback` 会被送回 `/admin`；普通用户访问 `/admin` 被送回 `/`；普通用户看不到管理入口 |
 | ADM-11 | 管理员账号初始化 | 环境变量存在才创建；无变量不动；已有 USER 不自动提升 — `AdminBootstrapTest` 3 条 ✅ |
 | ADM-12 | 管理员接口的 401/403 统一响应 | `adminOverviewRequiresLoginAndAdminRole` 断言了 code/message ✅ |
 
@@ -151,7 +152,22 @@
 - `statusNeedsEnabledFieldAndUnknownUserIs404`：`{}` → 400 参数校验失败；不存在的用户 → 404「用户不存在」
 - `AdminBootstrapTest`：创建管理员时邮箱会去空格转小写、密码哈希、role=ADMIN、enabled=true
 
-**仍待人工验收**：管理员在浏览器看到「管理」入口 / 普通用户看不到、`/admin` 页面可以直接打开、禁用后当前已登录的旧 Session（最多 30 分钟自然过期）。这些都是 `AdminView.vue` + 路由守卫的 UI 层验证，后端权限已有自动断言。
+**已做一次性 Puppeteer 浏览器验收**：管理员登录后直接进入 `/admin`（独立深色 ADMIN DESK 顶栏，不再显示用户的今日/流水/月报导航）；ADMIN 访问 `/`、`/feedback` 都被送回 `/admin`；普通用户访问 `/admin` 回首页；四个栏目切换、用户禁用/启用、反馈 READ→RESOLVED、审计日志列表均可用；375px 无横向滚动。**未验证/未自动化**：禁用后已登录旧 Session 的 30 分钟自然过期。
+
+### 7.1 v1.2 用户反馈测试（已实现）
+
+新增 `FeedbackApiTest` 7 条（计入总计 91）：
+
+- 用户提交反馈 201，字段包含 email / displayName，数据库 user_id 来自登录人
+- 匿名提交 401；content 全空格 400；type 不在白名单 400；不传 type 默认 OTHER
+- 管理员反馈接口：匿名 401、普通 USER 403、ADMIN 200
+- 管理员列表按 status 过滤；status=BAD → 400；page=0 → 400
+- READ → RESOLVED 状态流转：RESOLVED 才写 handledAt / handlerUserId；RESOLVED 后再改 → 400
+- 两次处理写两条 `admin_audit_log`（`FEEDBACK_HANDLE`），detail 含 feedbackId/status，不含反馈正文
+- 不存在的反馈 → 404；将状态设为 NEW → 400
+
+- 前端：Puppeteer 验证了用户报头「反馈」入口 → `/feedback` 表单 → 提交成功；管理台「用户反馈」列表可见、可标为已读 / 已处理，审计页能看到「处理反馈」记录。
+- 前端 E2E 是一次性脚本（未入库）；接口与权限证据仍是 `FeedbackApiTest` 的 7 条自动测试。
 
 ## 8. 如何复现
 

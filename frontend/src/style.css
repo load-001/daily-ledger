@@ -364,3 +364,144 @@ a { color: var(--accent); }
   .login-logo { letter-spacing: .2em; text-indent: .2em; }
   .login-box { padding: 1rem; }
 }
+
+
+/* ---------- admin console (v1.2) ---------- */
+.admin-topbar {
+  margin-bottom: 1.4rem;
+  background: var(--ink);
+  color: var(--paper-light);
+  border-bottom: 4px double var(--paper-deep);
+}
+.admin-topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 60px;
+}
+.admin-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .65rem;
+  color: var(--paper-light);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.admin-brand:hover { color: var(--paper-light); }
+.admin-brand-title {
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: .25em;
+  text-indent: .25em;
+  line-height: 1;
+}
+.admin-brand-sub {
+  color: #cbb896;
+  font-size: .62rem;
+  letter-spacing: .28em;
+}
+.admin-topbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .45rem .8rem;
+  margin-left: auto;
+}
+.admin-who { color: #d6c6a8; font-size: .76rem; }
+.admin-top-link {
+  color: var(--paper-light);
+  font-size: .8rem;
+  letter-spacing: .08em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.admin-top-link:hover { color: #e7d6b5; text-decoration: underline; }
+.admin-topbar .btn-outline-secondary {
+  --bs-btn-color: var(--paper-light);
+  --bs-btn-border-color: #ae9b80;
+  --bs-btn-hover-bg: var(--paper-light);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-border-color: var(--paper-light);
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .2rem;
+  margin-bottom: 1.2rem;
+  border-bottom: 2px solid var(--rule);
+}
+.admin-tab {
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--serif);
+  font-size: .86rem;
+  letter-spacing: .15em;
+  padding: .45rem .8rem .5rem;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+}
+.admin-tab:hover { color: var(--accent); }
+.admin-tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 700;
+}
+
+@media (max-width: 575.98px) {
+  .admin-topbar-inner { flex-wrap: wrap; padding-top: .55rem; padding-bottom: .55rem; min-height: 0; gap: .35rem .6rem; }
+  .admin-brand-title { font-size: 1.4rem; }
+  .admin-brand-sub { font-size: .55rem; }
+  .admin-top-link { font-size: .72rem; }
+  .admin-topbar .btn-sm { padding: .12rem .4rem; font-size: .7rem; }
+  .admin-tab { padding: .4rem .55rem .45rem; font-size: .76rem; letter-spacing: .08em; }
+}
+
+/* 管理员四宫格在 375px 下金额不换行 */
+@media (max-width: 575.98px) {
+  .display-6 { font-size: 1.75rem; }
+}
+
+.admin-stat-number { line-height: 1.15; }
+@media (max-width: 575.98px) {
+  .admin-stat-number { font-size: 1.4rem; white-space: nowrap; }
+}
+
+/* ---------- admin overview hourly activity chart ---------- */
+.hour-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: .18rem;
+  height: 185px;
+  padding-top: .25rem;
+  border-bottom: 1px solid var(--rule);
+}
+.hour-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 100%;
+  text-align: center;
+}
+.hour-bar {
+  width: 100%;
+  min-height: 0;
+  background-color: var(--accent);
+  opacity: .82;
+}
+.hour-label {
+  margin-top: 2px;
+  color: var(--muted-ink);
+  font-size: .52rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+  .hour-chart { height: 130px; gap: .12rem; }
+  .hour-label { font-size: .44rem; }
+}

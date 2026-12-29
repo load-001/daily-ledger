@@ -28,12 +28,12 @@ async function submit() {
         body: { email: email.value, password: password.value, displayName: displayName.value },
       })
     }
-    await api('/api/auth/login', {
+    const logged = await api('/api/auth/login', {
       method: 'POST',
       body: { email: email.value, password: password.value },
     })
     resetCsrf()
-    await router.push('/')
+    await router.push(logged.role === 'ADMIN' ? '/admin' : '/')
   } catch (e) {
     error.value = e.message
   } finally {
