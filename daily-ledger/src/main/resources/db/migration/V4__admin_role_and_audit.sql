@@ -1,6 +1,9 @@
 -- V4: 管理员角色、启用状态、管理员操作审计
+-- 注意：TiDB 不允许同一条 ALTER 中 AFTER 引用刚新增的列，所以拆成两条
 ALTER TABLE `users`
-  ADD COLUMN `role` VARCHAR(16) NOT NULL DEFAULT 'USER' COMMENT 'USER / ADMIN' AFTER `display_name`,
+  ADD COLUMN `role` VARCHAR(16) NOT NULL DEFAULT 'USER' COMMENT 'USER / ADMIN' AFTER `display_name`;
+
+ALTER TABLE `users`
   ADD COLUMN `enabled` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=启用，0=禁用' AFTER `role`;
 
 CREATE TABLE `admin_audit_log` (

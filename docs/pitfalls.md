@@ -86,6 +86,14 @@
 - Maven 打包时如果旧的 jar 正被 `java -jar` 进程占用（Windows 文件锁），`spring-boot:repackage` 会报 `Unable to rename ... jar` —— 先停掉旧进程，或换端口。
 - `mvn verify` 的 `maven-resources-plugin` 会把 `frontend/dist` 复制进 `target/classes/static`；如果只跑了 `mvn verify` 没先 `npm run build`，页面不在 jar 里（CI 里已经按顺序加了 `npm ci && npm run build`）。
 
+## 13. TiDB 的 ALTER 不支持在同一句里用 AFTER 引用刚新增的列
+
+- **现象**：本地 MySQL 的 91 个测试全过，部署到 ECS 连 TiDB 后 Flyway 报 `Migration V4__admin_role_and_audit.sql failed`。查 `flyway_schema_history`：V4 success=0；查 `users`：没有 role/enabled，也没有 admin_audit_log。
+- **根因**：V4 写了 `ALTER TABLE users ADD COLUMN role ... AFTER display_name, ADD COLUMN enabled ... AFTER role;`。MySQL 8 允许同一句 ALTER 的 AFTER 引用刚加的新列，但 TiDB 报 `Unknown column 'role' in 'users'`。修复前用临时表在 TiDB 上复现了这条错误。
+- **修复**：把 V4 拆成两条 ALTER（先加 role，再加 enabled AFTER role），再执行；TiDB 上没有留下部分 DDL，所以删除 success=0 的 history 行后重跑即可。
+- **副作用**：V4 文件内容改了 → Flyway checksum 从 -1146332896 变成 1984851916。本地 MySQL 已应用旧版本，直接跑会 `Migration checksum mismatch`，要把本地 history 的 checksum 改成新值（或 fresh DB 重建）；生产只在 TiDB 失败状态，没有旧成功记录。
+- **教训**：**MySQL 8 通过 ≠ TiDB 通过**。上线前要用生产同款数据库跑迁移；一个迁移里别让 AFTER 依赖同一句里新增的列。
+
 ## 面试时最值得讲的三个
 
 1. **BUG-03**：「session 已写入却 500」——描述了副作用已发生、异常在成功路径最后才抛；能延伸到接口副作用 / 幂等 / 测试成功路径。
